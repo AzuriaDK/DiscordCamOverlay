@@ -80,7 +80,7 @@ HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<scrip
 
 **Panel:** `body[data-connection][data-panic]`, `.participant[data-source][data-kind][data-approved][data-online].is-speaking`, `.url[data-overlay][data-clients]`, `aria-pressed` på `#panic-button` og `#mock-button`.
 
-**Popup:** `body[data-connection][data-capturing]`, `.debug__item[data-status="sending|paused|filtered"][data-kind].is-speaking`, `aria-pressed` på `#capture-button`.
+**Popup:** `body[data-connection][data-capturing]`, `.debug__item[data-status="sending|waiting|paused|filtered"][data-kind].is-speaking`, `aria-pressed` på `#capture-button`.
 
 ## WebSocket-protokol
 

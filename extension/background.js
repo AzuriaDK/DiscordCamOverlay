@@ -106,7 +106,11 @@ function publishStatus() {
     tabs: [...links.values()].map((link) => ({
       capturing: Boolean(link.socket),
       online: Boolean(link.socket && link.socket.online),
-      videos: link.debug
+      // Uden server bliver intet sendt, uanset hvad content.js har fundet.
+      videos:
+        link.socket && !link.socket.online
+          ? link.debug.map((v) => (v.status === 'sending' ? { ...v, status: 'waiting' } : v))
+          : link.debug
     }))
   };
   for (const port of popups) post(port, status);

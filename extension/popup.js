@@ -8,7 +8,7 @@
     includeScreens: false,
     serverUrl: 'http://127.0.0.1:3030'
   };
-  const STATUS_TEXT = { sending: 'Sendes', paused: 'Klar (pause)', filtered: 'Filtreret fra' };
+  const STATUS_TEXT = { sending: 'Sendes', waiting: 'Venter på server', paused: 'Klar (pause)', filtered: 'Filtreret fra' };
   const $ = (id) => document.getElementById(id);
   let capturing = false;
 
@@ -67,7 +67,9 @@
     $('connection-status').textContent = status.online ? 'Forbundet' : 'Afbrudt';
 
     const count = status.tabs.length;
-    $('tab-status').textContent = !count
+    $('tab-status').textContent = !status.online
+      ? 'Ingen kontakt med serveren. Kør start.bat, og lad vinduet stå åbent.'
+      : !count
       ? 'Ingen Discord-fane fundet. Åbn discord.com, eller genindlæs fanen.'
       : count === 1
         ? '1 Discord-fane åben.'

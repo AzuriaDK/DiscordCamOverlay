@@ -141,6 +141,27 @@
   }
 
   /**
+   * Eget felt: samme bruger-ID som avataren i brugerpanelet nederst til venstre,
+   * dvs. avataren ved siden af mikrofon-kontakten.
+   */
+  let ownUserId = null;
+  function isOwnTile(video) {
+    const userId = video.closest(TILE_SELECTOR)?.dataset.seleniumVideoTile;
+    if (!/^\d+$/.test(userId || '')) return false;
+    if (ownUserId) return userId === ownUserId;
+    for (const avatar of document.querySelectorAll(`img[src*="/${userId}/"]`)) {
+      if (avatar.closest(TILE_SELECTOR)) continue;
+      for (let el = avatar.parentElement, depth = 0; el && depth < 8; el = el.parentElement, depth++) {
+        if (el.querySelector('button[role="switch"]')) {
+          ownUserId = userId;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * Feltets label er fx "Opkaldsfelt, brugernavn". Brugernavnet er unikt og fast,
    * så det bruges som identitet; visningsnavnet bruges kun til at vise.
    */
@@ -281,7 +302,7 @@
     // så også andres videoer kan være muted.
     entry.self =
       entry.kind === 'camera' &&
-      (isLocalCamera(entry.track) || isMirrored(video, levels.at(-1)));
+      (isLocalCamera(entry.track) || isMirrored(video, levels.at(-1)) || isOwnTile(video));
 
     if (entry.width <= MIN_WIDTH || entry.height <= MIN_HEIGHT) return reject('For lille');
     if (entry.self && !settings.includeSelf) return reject('Eget kamera (slået fra)');
