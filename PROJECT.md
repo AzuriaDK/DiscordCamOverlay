@@ -64,20 +64,21 @@ HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<scrip
 | Sted | Attribut/klasse | Betydning |
 |---|---|---|
 | `body` | `data-mode="grid\|slots\|slot"` | Visningstype fra URL'en |
-| `body` | `data-layout="bottom-row\|right-column\|grid\|corners"` | Valgt preset |
+| `body` | `data-layout` | Valgt preset: `bottom-row`, `top-row`, `left-column`, `right-column`, `block-left`, `block-right`, `sides`, `corners`, `grid`, `spotlight` |
 | `body` | `data-labels="0\|1"`, `data-border="0\|1"` | Navneskilt og taler-ramme. URL-parametre vinder over panelet |
 | `body` | `data-connection="online\|offline"`, `data-panic="0\|1"` | Driftstilstand |
-| `#stage` | `data-count`, `--count`, `--columns`, `--rows` | Antal felter og beregnet gitter |
+| `#stage` | `data-count`, `--count`, `--columns`, `--rows`, `--half`, `--rest` | Antal felter og beregnet gitter |
 | `.tile` | `.is-empty` | Ingen deltager på pladsen |
 | `.tile` | `.is-connecting` | Deltager tildelt, men ingen video endnu |
 | `.tile` | `.is-visible` | Video vises |
 | `.tile` | `.is-speaking` | Taler lige nu |
 | `.tile` | `.is-leaving` | Fjernes om 250 ms; `srcObject` er allerede nulstillet |
-| `.tile` | `data-index`, `--index`, `data-slot`, `data-participant-id`, `data-source`, `data-kind` | Placering og identitet |
+| `.tile` | `data-index`, `--index`, `data-side`, `data-slot`, `data-participant-id`, `data-source`, `data-kind` | Placering og identitet |
 
 - Sortér med `order: var(--index)`. Flyttede `<video>`-noder blinker sort.
 - En udtoning på `.is-leaving` må højst vare 250 ms (`LEAVE_MS` i `overlay.js`).
-- `slots` har altid 6 felter, så ingen flytter sig. `corners` viser højst 6 deltagere.
+- `slots` har altid 6 felter, så ingen flytter sig. `corners` viser højst 6 deltagere. `spotlight` viser nr. 1 stort (laveste slotnummer).
+- Nyt preset: tilføj navnet i `LAYOUTS` (`server/lib/config.js`), en radioknap i `panel.html` og reglerne i `overlay.css`.
 
 **Panel:** `body[data-connection][data-panic]`, `.participant[data-source][data-kind][data-approved][data-online].is-speaking`, `.url[data-overlay][data-clients]`, `aria-pressed` på `#panic-button` og `#mock-button`.
 

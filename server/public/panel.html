@@ -65,14 +65,37 @@
                   <span class="segmented__face">
                     <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
                       <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
-                      <rect x="3.5" y="9.5" width="4.5" height="3.2" rx="0.8" fill="currentColor" />
-                      <rect x="9.75" y="9.5" width="4.5" height="3.2" rx="0.8" fill="currentColor" />
-                      <rect x="16" y="9.5" width="4.5" height="3.2" rx="0.8" fill="currentColor" />
+                      <rect x="3.5" y="9.5" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
+                      <rect x="9.75" y="9.5" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
+                      <rect x="16" y="9.5" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
                     </svg>
                     <span>Bundrække</span>
                   </span>
                 </label>
-
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="top-row" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="3.5" y="3.3" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
+                      <rect x="9.75" y="3.3" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
+                      <rect x="16" y="3.3" width="4.5" height="3.2" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Toprække</span>
+                  </span>
+                </label>
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="left-column" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="3.2" y="2.8" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="3.2" y="6.6" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="3.2" y="10.4" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Venstre kolonne</span>
+                  </span>
+                </label>
                 <label class="segmented__option">
                   <input type="radio" name="layout" value="right-column" />
                   <span class="segmented__face">
@@ -85,21 +108,45 @@
                     <span>Højre kolonne</span>
                   </span>
                 </label>
-
                 <label class="segmented__option">
-                  <input type="radio" name="layout" value="grid" />
+                  <input type="radio" name="layout" value="block-left" />
                   <span class="segmented__face">
                     <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
                       <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
-                      <rect x="4" y="3.2" width="7.2" height="4.2" rx="0.8" fill="currentColor" />
-                      <rect x="12.8" y="3.2" width="7.2" height="4.2" rx="0.8" fill="currentColor" />
-                      <rect x="4" y="8.6" width="7.2" height="4.2" rx="0.8" fill="currentColor" />
-                      <rect x="12.8" y="8.6" width="7.2" height="4.2" rx="0.8" fill="currentColor" />
+                      <rect x="3.2" y="6.4" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="8" y="6.4" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="3.2" y="10.2" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="8" y="10.2" width="4" height="2.8" rx="0.7" fill="currentColor" />
                     </svg>
-                    <span>Gitter</span>
+                    <span>Blok til venstre</span>
                   </span>
                 </label>
-
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="block-right" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="12" y="6.4" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="16.8" y="6.4" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="12" y="10.2" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="16.8" y="10.2" width="4" height="2.8" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Blok til højre</span>
+                  </span>
+                </label>
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="sides" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="3" y="4" width="4.8" height="3.4" rx="0.7" fill="currentColor" />
+                      <rect x="3" y="8.6" width="4.8" height="3.4" rx="0.7" fill="currentColor" />
+                      <rect x="16.2" y="4" width="4.8" height="3.4" rx="0.7" fill="currentColor" />
+                      <rect x="16.2" y="8.6" width="4.8" height="3.4" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Begge sider</span>
+                  </span>
+                </label>
                 <label class="segmented__option">
                   <input type="radio" name="layout" value="corners" />
                   <span class="segmented__face">
@@ -111,6 +158,32 @@
                       <rect x="16" y="10" width="5" height="3.2" rx="0.7" fill="currentColor" />
                     </svg>
                     <span>Hjørner</span>
+                  </span>
+                </label>
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="grid" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="4" y="3.2" width="7.2" height="4.2" rx="0.7" fill="currentColor" />
+                      <rect x="12.8" y="3.2" width="7.2" height="4.2" rx="0.7" fill="currentColor" />
+                      <rect x="4" y="8.6" width="7.2" height="4.2" rx="0.7" fill="currentColor" />
+                      <rect x="12.8" y="8.6" width="7.2" height="4.2" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Gitter</span>
+                  </span>
+                </label>
+                <label class="segmented__option">
+                  <input type="radio" name="layout" value="spotlight" />
+                  <span class="segmented__face">
+                    <svg class="segmented__icon" viewBox="0 0 24 16" width="22" height="15" aria-hidden="true">
+                      <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" />
+                      <rect x="3" y="3.6" width="11.6" height="8.8" rx="0.7" fill="currentColor" />
+                      <rect x="16.2" y="2.8" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="16.2" y="6.6" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                      <rect x="16.2" y="10.4" width="4.8" height="2.8" rx="0.7" fill="currentColor" />
+                    </svg>
+                    <span>Fremhævet</span>
                   </span>
                 </label>
               </div>

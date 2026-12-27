@@ -64,6 +64,15 @@
     stage.style.setProperty('--count', Math.max(1, count));
     stage.style.setProperty('--columns', columns);
     stage.style.setProperty('--rows', Math.max(1, Math.ceil(count / columns)));
+    stage.style.setProperty('--half', Math.max(1, Math.ceil(count / 2)));
+    stage.style.setProperty('--rest', Math.max(1, count - 1));
+  }
+
+  /** Plads 1, 2, 3 ... Bestemmer både rækkefølge og side i layouts med to sider. */
+  function setIndex(tile, index) {
+    tile.el.dataset.index = index;
+    tile.el.dataset.side = index % 2 ? 'left' : 'right';
+    tile.el.style.setProperty('--index', index);
   }
 
   // --- Visning ----------------------------------------------------------------
@@ -90,10 +99,9 @@
         gridTiles.set(p.id, tile);
         stage.append(tile.el);
       }
-      tile.el.dataset.index = i + 1;
       tile.el.dataset.slot = p.slot || '';
       // CSS order i stedet for at flytte noder: en flyttet <video> går i sort et øjeblik.
-      tile.el.style.setProperty('--index', i + 1);
+      setIndex(tile, i + 1);
       updateTile(tile, p);
     });
     setGeometry(participants.length);
@@ -114,8 +122,7 @@
     slots.forEach((slot, i) => {
       const tile = createTile();
       tile.el.dataset.slot = slot;
-      tile.el.dataset.index = i + 1;
-      tile.el.style.setProperty('--index', i + 1);
+      setIndex(tile, i + 1);
       slotTiles.set(slot, tile);
       stage.append(tile.el);
     });

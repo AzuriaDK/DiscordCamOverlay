@@ -14,7 +14,18 @@ const ROOT = path.join(__dirname, '..');
 const EXAMPLE_PATH = path.join(ROOT, 'config.example.json');
 const DEFAULT_PATH = path.join(ROOT, 'config.json');
 
-const LAYOUTS = ['bottom-row', 'right-column', 'grid', 'corners'];
+const LAYOUTS = [
+  'bottom-row',
+  'top-row',
+  'left-column',
+  'right-column',
+  'block-left',
+  'block-right',
+  'sides',
+  'corners',
+  'grid',
+  'spotlight'
+];
 const SLOT_COUNT = 6;
 const LOG_LEVELS = ['off', 'info', 'debug'];
 const MAX_RETENTION_DAYS = 90;

@@ -2,17 +2,20 @@
  * OBS Browser Source overlay (1920x1080, 100 % transparent baggrund).
  *
  * Tilstande (sættes af overlay.js):
- *   body   data-mode="grid|slots|slot"  data-layout="bottom-row|right-column|grid|corners"
+ *   body   data-mode="grid|slots|slot"  data-layout="bottom-row|top-row|left-column|right-column|block-left|
+ *          block-right|sides|corners|grid|spotlight"
  *          data-labels="0|1"  data-border="0|1"  data-connection="online|offline"  data-panic="0|1"
- *   .stage data-count  --count --columns --rows
+ *   .stage data-count  --count --columns --rows --half --rest
  *   .tile  .is-empty .is-connecting .is-visible .is-speaking .is-leaving
- *          data-index data-slot data-source="discord|mock" data-kind="camera|screen"  --index
+ *          data-index data-slot data-source="discord|mock" data-kind="camera|screen"  data-side="left|right"  --index
  */
 :root {
   --stage-padding: 36px;
   --gap: 20px;
   --tile-max-width: 460px;
   --tile-max-height: 258px;
+  --block-tile-width: 320px;
+  --spotlight-side-height: 236px;
   --tile-radius: 14px;
   --tile-bg: #14161a;
   --tile-rim: rgba(255, 255, 255, 0.14);
@@ -228,7 +231,11 @@ body[data-labels='0'] .tile__label {
   align-items: flex-end;
   justify-content: center;
 }
-[data-layout='bottom-row'] .tile {
+[data-layout='top-row'] .stage {
+  align-items: flex-start;
+  justify-content: center;
+}
+:is([data-layout='bottom-row'], [data-layout='top-row']) .tile {
   width: min(
     var(--tile-max-width),
     calc((var(--free-width) - (var(--count) - 1) * var(--gap)) / var(--count))
@@ -240,11 +247,75 @@ body[data-labels='0'] .tile__label {
   align-items: flex-end;
   justify-content: center;
 }
-[data-layout='right-column'] .tile {
+[data-layout='left-column'] .stage {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+:is([data-layout='right-column'], [data-layout='left-column']) .tile {
   height: min(
     var(--tile-max-height),
     calc((var(--free-height) - (var(--count) - 1) * var(--gap)) / var(--count))
   );
+}
+
+/* Blok: to kameraer i bredden, bygget nedefra i det ene hjørne. */
+:is([data-layout='block-left'], [data-layout='block-right']) .stage {
+  --block-tile: min(
+    var(--block-tile-width),
+    calc((var(--free-height) - (var(--half) - 1) * var(--gap)) / var(--half) * 16 / 9)
+  );
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  inset: 0 auto 0 0;
+  width: calc(2 * var(--stage-padding) + 2 * var(--block-tile) + var(--gap) + 1px);
+}
+[data-layout='block-right'] .stage {
+  inset: 0 0 0 auto;
+  justify-content: flex-end;
+}
+:is([data-layout='block-left'], [data-layout='block-right']) .tile {
+  width: var(--block-tile);
+}
+
+/* Begge sider: 1, 3, 5 til venstre og 2, 4, 6 til højre. */
+[data-layout='sides'] .stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+}
+[data-layout='sides'] .tile {
+  grid-column: 1;
+  justify-self: start;
+  height: min(
+    var(--tile-max-height),
+    calc((var(--free-height) - (var(--half) - 1) * var(--gap)) / var(--half))
+  );
+}
+[data-layout='sides'] .tile[data-side='right'] {
+  grid-column: 2;
+  justify-self: end;
+}
+
+/* Fremhævet: nr. 1 stort til venstre, resten i en kolonne til højre. */
+[data-layout='spotlight'] .stage {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+}
+[data-layout='spotlight'] .tile {
+  height: min(
+    var(--spotlight-side-height),
+    calc((var(--free-height) - (var(--rest) - 1) * var(--gap)) / var(--rest))
+  );
+}
+[data-layout='spotlight'] .tile[data-index='1'] {
+  position: absolute;
+  left: var(--stage-padding);
+  top: 50%;
+  translate: 0 -50%;
+  height: auto;
+  width: calc(var(--free-width) - var(--spotlight-side-height) * 16 / 9 - var(--gap));
 }
 
 [data-layout='grid'] .stage {
@@ -293,11 +364,15 @@ body[data-labels='0'] .tile__label {
 /* --- Én slot i fuld størrelse (?slot=N) ----------------------------------- */
 
 [data-mode='slot'] .stage {
+  display: block;
+  inset: 0;
+  width: auto;
   padding: 0;
 }
 [data-mode='slot'] .stage .tile {
   position: absolute;
   inset: 0;
+  translate: none;
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
