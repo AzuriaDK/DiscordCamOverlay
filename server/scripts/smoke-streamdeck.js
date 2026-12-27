@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { WebSocket, WebSocketServer } = require('ws');
+const { DASHBOARDS } = require('./generate-streamdeck-profiles');
 
 if (typeof globalThis.WebSocket === 'undefined') {
   console.log('  sprunget over: Stream Deck-testen kræver Node.js 22+ (pluginet bruger Stream Decks egen Node)');
@@ -163,6 +164,33 @@ async function main() {
   emit('dialDown', 'd3');
   await until('følg til', () => shows('d3', 'Til') && shows('x26', 'Til'));
   console.log('  ok    Stream Deck +: taster og fire drejeknapper');
+
+  // De færdige dashboards, side for side.
+  for (const [b, board] of DASHBOARDS.entries()) {
+    for (const [s, page] of board.pages.entries()) {
+      const placed = [
+        ...page.keys.map((k, i) => [k, 'Keypad', Math.floor(i / board.columns), i % board.columns]),
+        ...(page.dials || []).map((k, i) => [k, 'Encoder', 0, i])
+      ].map(([k, controller, row, column]) => {
+        const context = `b${b}s${s}${controller}${row}${column}`;
+        emit('willAppear', context, {
+          device: `B${b}`,
+          action: PREFIX + k.action,
+          payload: { controller, coordinates: { row, column }, settings: k.settings }
+        });
+        return [context, k];
+      });
+      const wanted = { panic: 'PANIK', 'approve-all': 'Godkend', follow: 'taleren', page: 'Side' };
+      await until(`dashboard ${b}/${s}`, () =>
+        placed.every(([c, k]) => images.has(c) && (!wanted[k.action] || shows(c, wanted[k.action])))
+      );
+      const texts = placed.filter(([, k]) => ['layout', 'toggle'].includes(k.action)).map(([c]) => images.get(c));
+      assert.equal(new Set(texts).size, texts.length, 'To taster med samme funktion');
+      if (s === 0) assert.ok(shows(placed[1][0], 'Person2'));
+      if (!(process.env.DECK_DUMP && s === 0)) for (const [c] of placed) emit('willDisappear', c);
+    }
+  }
+  console.log('  ok    færdige dashboards til XL og +');
   if (process.env.DECK_DUMP) fs.writeFileSync(process.env.DECK_DUMP, JSON.stringify([...images]));
 
   server.kill();

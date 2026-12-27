@@ -24,8 +24,10 @@ Discord sætter video på pause, når siden er skjult. `start-discord.bat` åbne
 Pluginet gør det samme som panelet, så panelet ikke behøver at være åbent. Serveren skal stadig køre. Kræver Stream Deck-appen 7.1 eller nyere.
 
 1. Dobbeltklik på `streamdeck/dk.azuria.discordcam.streamDeckPlugin`, og bekræft installationen.
-2. Lav en ny mappe eller side på din Stream Deck.
-3. Træk **Discord Cam Overlay → Auto** ind på en tast, og kopiér den til alle de andre.
+2. Dobbeltklik på dit dashboard i samme mappe: `Discord Cam - Stream Deck XL.streamDeckProfile` eller `Discord Cam - Stream Deck Plus.streamDeckProfile`. Det kommer ind som en ny profil, så dine egne profiler ikke ændres.
+3. Vælg profilen **Discord Cam** øverst i Stream Deck-appen.
+
+**Byg selv:** Træk **Discord Cam Overlay → Auto** ind på en tast, og kopiér den til alle de andre. Så fordeler pluginet selv rollerne:
 
 På **Stream Deck +** trækker du også Auto ned på de fire drejeknapper.
 

@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "obs": "node scripts/generate-obs.js",
+    "deck:profiles": "node scripts/generate-streamdeck-profiles.js",
     "validate": "node scripts/validate.js",
     "smoke:deck": "node scripts/smoke-streamdeck.js",
     "smoke": "node scripts/smoke.js",

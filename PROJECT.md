@@ -146,6 +146,7 @@ Discord stopper alle videotracks, når `document.hidden` bliver sand (set i logg
 - Ingen npm-pakker: Stream Deck kører pluginet i sin egen Node.js 24, som har `WebSocket` indbygget.
 - Auto-tasternes roller bestemmes i `autoRoles()` ud fra antal og model; drejeknapperne på Stream Deck + har `DIAL_ROLES`. Rækkefølgen er læseretningen på enheden.
 - En deltager beholder sin tast, til vedkommende har forladt opkaldet, og pladsen skal bruges til en ny (`assignCells()`).
+- Færdige dashboards laves af `server/scripts/generate-streamdeck-profiles.js` (`npm run deck:profiles`). Tasterne dér har faste handlinger, ikke `auto`.
 - `npm run smoke:deck` tester mod en simuleret Stream Deck. Pak efter ændringer: `npx @elgato/cli pack streamdeck/dk.azuria.discordcam.sdPlugin -o streamdeck -f`. Hæv `Version` i manifestet først.
 
 ## Skift til LAN-IP
