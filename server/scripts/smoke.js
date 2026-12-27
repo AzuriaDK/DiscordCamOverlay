@@ -137,6 +137,13 @@ async function main() {
     await until('gammelt visningsnavn', () => slot2.state.participants[0]?.name === 'Anna');
     console.log('  ok    nyt visningsnavn beholder godkendelsen, når brugernavnet er det samme');
 
+    sender.send({ type: 'visibility', hidden: true });
+    await until('skjult-advarsel', () => panel.state.clients.senders.some((s) => s.hidden && s.cameras === 2));
+    sender.send({ type: 'visibility', hidden: false });
+    slot2.send({ type: 'heights', heights: { a2: 180 } });
+    await until('nedskalering', () => sender.subscriptions.some((s) => s.participantId === 'a2' && s.height === 180));
+    console.log('  ok    skjult Discord-vindue og nedskalering');
+
     panel.send({ type: 'panic', active: true });
     await until('panik', () => grid.state.settings.panic && !sender.subscriptions.length);
     assert.equal(grid.state.participants.length, 0);

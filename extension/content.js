@@ -523,6 +523,11 @@
     });
   }
 
+  /** Discord stopper alle kameraer kort efter, at siden bliver skjult. Panelet advarer om det. */
+  function reportVisibility() {
+    if (started) sendToServer({ type: 'visibility', hidden: document.hidden });
+  }
+
   function applyCapture() {
     if (settings.capturing && !started) {
       started = true;
@@ -547,6 +552,7 @@
     port.onMessage.addListener((msg) => {
       if (msg.type === 'online') {
         lastVerdicts = ''; // Ny serverforbindelse: skriv hele billedet i loggen igen.
+        reportVisibility();
         announce(true);
       } else if (msg.type === 'message' && started) {
         if (msg.message.type === 'subscriptions') rtc.setSubscriptions(msg.message.items);
@@ -586,6 +592,8 @@
     port = null;
   }
   DWO.stopContent = shutdown;
+
+  document.addEventListener('visibilitychange', reportVisibility);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (dead || area !== 'local') return;

@@ -34,6 +34,7 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 
 | Fil | Ansvar | UI-agent |
 |---|---|---|
+| `start-discord.bat` | Starter Chrome, så et dækket Discord-vindue ikke sættes på pause | Nej |
 | `server/server.js` | HTTP, adgangskontrol, register, synlighed, signalering | Nej |
 | `server/lib/config.js` | Indlæser, validerer og gemmer `config.json` | Nej |
 | `server/lib/logger.js` | Debug-log til disk med retention | Nej |
@@ -45,7 +46,7 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 | `server/public/rtc-viewer.js` | Modtager video, overvåger frames, genopretter | Nej |
 | `server/public/rtc-sender.js` | Sender video. **Identisk kopi** i `extension/` | Nej |
 | `server/public/ws-client.js` | WebSocket med genforbindelse | Nej |
-| `server/public/mock-source.js`, `tick-worker.js` | 4 syntetiske testkameraer | Nej |
+| `server/public/mock-source.js`, `tick-worker.js` | 4–16 syntetiske testkameraer | Nej |
 | `server/scripts/validate.js`, `smoke.js` | Tjek og smoke-test | Nej |
 | `server/scripts/generate-obs.js` | Skriver OBS-filen ud fra `config.json` | Nej |
 | `extension/manifest.json` | Manifest V3 | Nej |
@@ -67,18 +68,18 @@ HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<scrip
 | `body` | `data-layout` | Valgt preset: `bottom-row`, `top-row`, `left-column`, `right-column`, `block-left`, `block-right`, `sides`, `corners`, `grid`, `spotlight` |
 | `body` | `data-labels="0\|1"`, `data-border="0\|1"` | Navneskilt og taler-ramme. URL-parametre vinder over panelet |
 | `body` | `data-connection="online\|offline"`, `data-panic="0\|1"` | Driftstilstand |
-| `#stage` | `data-count`, `--count`, `--columns`, `--rows`, `--half`, `--rest` | Antal felter og beregnet gitter |
+| `#stage` | `data-count`, `data-size="few\|some\|many"`, `--cols`, `--rows` | Antal felter og beregnet gitter |
 | `.tile` | `.is-empty` | Ingen deltager på pladsen |
 | `.tile` | `.is-connecting` | Deltager tildelt, men ingen video endnu |
 | `.tile` | `.is-visible` | Video vises |
 | `.tile` | `.is-speaking` | Taler lige nu |
 | `.tile` | `.is-leaving` | Fjernes om 250 ms; `srcObject` er allerede nulstillet |
-| `.tile` | `data-index`, `--index`, `data-side`, `data-slot`, `data-participant-id`, `data-source`, `data-kind` | Placering og identitet |
+| `.tile` | `data-index`, `--index`, `data-side`, `data-corner`, `data-slot`, `data-participant-id`, `data-source`, `data-kind` | Placering og identitet |
 
 - Sortér med `order: var(--index)`. Flyttede `<video>`-noder blinker sort.
 - En udtoning på `.is-leaving` må højst vare 250 ms (`LEAVE_MS` i `overlay.js`).
-- `slots` har altid 6 felter, så ingen flytter sig. `corners` viser højst 6 deltagere. `spotlight` viser nr. 1 stort (laveste slotnummer).
-- Nyt preset: tilføj navnet i `LAYOUTS` (`server/lib/config.js`), en radioknap i `panel.html` og reglerne i `overlay.css`.
+- `slots` viser 6, 8, 12 eller 16 pladser efter det højeste tildelte slotnummer (`&count=N` låser antallet). `spotlight` viser nr. 1 stort (laveste slotnummer).
+- Nyt preset: tilføj navnet i `LAYOUTS` (`server/lib/config.js`), felter i bredden/højden i `geometry()` (`overlay.js`), en radioknap i `panel.html` og reglerne i `overlay.css`.
 
 **Panel:** `body[data-connection][data-panic]`, `.participant[data-source][data-kind][data-approved][data-online].is-speaking`, `.url[data-overlay][data-clients]`, `aria-pressed` på `#panic-button` og `#mock-button`.
 
@@ -92,11 +93,14 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 |---|---|---|
 | sender | `participants` | Fuldt snapshot: `id, identity, name, hasName, kind, width, height, speaking` |
 | sender | `offer`, `ice-candidate` | `overlayId, participantId, epoch` + `sdp` / `candidate` |
+| sender | `visibility` | `hidden`: siden er skjult, og Discord stopper snart video |
 | sender | `bye` | Fjern mine deltagere med det samme |
 | overlay | `answer`, `ice-candidate` | `participantId, epoch` + `sdp` / `candidate` |
 | overlay | `request-stream` | Forbindelsen er død; serveren hæver `epoch` |
 | panel | `set-approved`, `set-slot` | `id` + `approved` / `slot` |
 | panel | `set-setting`, `panic`, `forget-offline` | `name, value` / `active` / – |
+| overlay | `heights` | Felternes højde pr. deltager; sendes videre som `height` i `subscriptions`, så video skaleres ned |
+| panel | `approve-all` | Godkend alle, der er her nu |
 | panel | `set-logging` | `level` og/eller `retentionDays` |
 | sender, overlay, panel | `log` | `level, event, data` til debug-loggen |
 | server | `state` | Til overlay (kun synlige deltagere) og panel (alt) |
@@ -128,6 +132,10 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 - Niveau og dage kan ændres i panelet uden genstart. `maxTotalMb` ændres kun i filen, mens serveren er stoppet.
 - Log aldrig SDP, IP-adresser, tokens eller videoindhold. Mappen er i `.gitignore`, fordi loggen indeholder deltagernavne.
 - Gode indgange ved fejlsøgning: `videoer-på-siden` (hvad blev fundet eller filtreret fra), `overlay-viser`, `video-vises`, `ny-forbindelse-ønsket` (med årsag) og `måling-sender`/`måling-overlay` hvert 30. sekund.
+
+## Skjult Discord-vindue
+
+Discord stopper alle videotracks, når `document.hidden` bliver sand (set i loggen 2026-12-27). Vi ændrer ikke på siden for at skjule det for Discord; i stedet holder `start-discord.bat` vinduet synligt for Chrome, og panelet advarer.
 
 ## Skift til LAN-IP
 

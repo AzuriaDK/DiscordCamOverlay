@@ -919,5 +919,18 @@ body[data-panic='1'] .participant[data-approved='1'][data-online='1'] .participa
 
 /* --- Debug-log ------------------------------------------------------------ */
 
-.log-control { width: 132px; flex: none; }
+.compact-control { width: 132px; flex: none; }
 #log-download { margin-top: 8px; text-decoration: none; }
+
+/* --- Mange deltagere ------------------------------------------------------ */
+
+.participants {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 8px;
+}
+.participant { min-width: 0; margin: 0; }
+.approve-all { width: 100%; margin-bottom: 8px; }
+.button--mock { margin-top: 6px; }
+
+.notice--hidden { margin: 0 0 8px; }

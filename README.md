@@ -9,19 +9,23 @@ Kræver Node.js 18+, Chrome/Edge/Brave 116+ og OBS Studio 30+.
 1. **Start serveren.** Windows: dobbeltklik på `start.bat`. macOS/Linux: kør `./start.sh`. Lad vinduet stå åbent.
 2. **Åbn panelet:** <http://127.0.0.1:3030/panel.html>. Det kan også ligge i OBS via *Docks → Custom Browser Docks*.
 3. **Importér scenerne i OBS:** *Scene Collection → Import* og vælg `obs/discord-web-overlay-scenes.json`. Skift derefter til samlingen `Discord Web Overlay`.
-4. **Test uden Discord:** Tryk **Start 4 testkameraer** i panelet, og godkend dem. De skal nu kunne ses i OBS.
+4. **Test uden Discord:** Tryk **Start testkameraer** i panelet, og godkend dem. De skal nu kunne ses i OBS.
 5. **Installér extensionen:** Åbn `chrome://extensions`, slå *Developer mode* til, tryk *Load unpacked*, og vælg mappen `extension`.
 6. **Gå live:** Gå ind i opkaldet på discord.com. Åbn extensionens popup, og tryk **Start capture**. Godkend deltagerne i panelet, og giv dem eventuelt en fast slot.
 
 Fortæl deltagerne, at deres kamera vises i din stream eller optagelse, før du godkender dem.
+
+## Hold kameraerne i gang bag andre vinduer (Windows)
+
+Discord sætter video på pause, når siden er skjult. `start-discord.bat` åbner Chrome med indstillinger, der holder siden aktiv, selv om andre vinduer dækker den. Den bruger sin egen Chrome-profil, så første gang skal du logge ind på Discord og installere extensionen dér. Vinduet må gerne være dækket, men ikke minimeret, og Discord skal være den valgte fane.
 
 ## Overlay-URL'er
 
 | URL | Viser |
 |---|---|
 | `/overlay.html?mode=grid` | Alle godkendte i det valgte layout |
-| `/overlay.html?mode=slots` | 6 faste pladser |
-| `/overlay.html?slot=1` til `?slot=6` | Én plads i fuld størrelse |
+| `/overlay.html?mode=slots` | 6–16 faste pladser. Tilføj `&count=12` for at låse antallet |
+| `/overlay.html?slot=1` til `?slot=16` | Én plads i fuld størrelse |
 
 Tilføj `&labels=0` eller `&border=0` for at skjule navneskilt eller taler-ramme på netop den kilde.
 
@@ -33,6 +37,7 @@ Tilføj `&labels=0` eller `&border=0` for at skjule navneskilt eller taler-ramme
 | En deltager mangler | Se årsagen i popup'ens liste. Er listen tom, så åbn selve opkaldsvisningen i Discord. |
 | Godkendt, men intet billede | Tillad OBS og browseren i firewallen, og slå VPN fra. Computeren skal være på et netværk (Wi-Fi eller kabel). |
 | Testkameraer fra browseren ses ikke i OBS | Åbn panelet som dock i OBS, og start testkameraerne derfra. |
+| Kameraerne stopper efter ca. et halvt minut | Discord-vinduet er skjult. Start Discord med `start-discord.bat`, og minimér ikke vinduet. |
 | Port 3030 er optaget | Luk det andet servervindue, eller ret `port` i `server/config.json`. |
 
 ## Debug-log

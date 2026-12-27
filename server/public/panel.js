@@ -9,7 +9,12 @@
   const OVERLAYS = [
     { id: 'grid', label: 'Samlet', query: 'mode=grid' },
     { id: 'slots', label: 'Faste pladser', query: 'mode=slots' },
-    ...[1, 2, 3, 4].map((n) => ({ id: `slot-${n}`, label: `Slot ${n}`, query: `slot=${n}` }))
+    ...Array.from({ length: 16 }, (_, i) => i + 1).map((n) => ({
+      id: `slot-${n}`,
+      label: `Slot ${n}`,
+      query: `slot=${n}`,
+      slot: n
+    }))
   ];
 
   const rows = new Map(); // participantId -> element
@@ -92,6 +97,9 @@
     }
     $('participants-empty').hidden = state.participants.length > 0;
     setText($('participant-count'), String(state.participants.length));
+    const waiting = state.participants.filter((p) => !p.approved).length;
+    $('approve-all-button').hidden = waiting < 2;
+    setText($('approve-all-button'), `Godkend alle (${waiting})`);
   }
 
   // --- Indstillinger ------------------------------------------------------------
@@ -162,6 +170,7 @@
 
   function renderClients() {
     const { overlays, panels, senders } = state.clients;
+    $('hidden-notice').hidden = !senders.some((s) => s.online && s.hidden && s.cameras > 0);
     const online = (source) => senders.filter((s) => s.online && s.source === source).length;
     setText($('discord-count'), String(online('discord')));
     setText($('mock-count'), String(online('mock')));
@@ -172,6 +181,9 @@
         (o) => (o.mode === 'slot' ? `slot-${o.slot}` : o.mode) === id
       ).length;
       row.dataset.clients = count;
+      // Slot 5-16 vises først, når de er i brug, så listen ikke bliver uoverskuelig.
+      const { slot } = OVERLAYS.find((o) => o.id === id);
+      row.hidden = slot > 4 && !count && !state.participants.some((p) => p.slot === slot);
       setText(field(row, 'clients'), count ? `${count} åben` : 'ikke åben');
     }
   }
@@ -201,7 +213,8 @@
     url: DWO.serverWsUrl(),
     onChange(active) {
       $('mock-button').setAttribute('aria-pressed', String(active));
-      setText($('mock-button'), active ? 'Stop testkameraer' : 'Start 4 testkameraer');
+      setText($('mock-button'), active ? 'Stop testkameraer' : 'Start testkameraer');
+      $('mock-count-select').disabled = active;
     }
   });
 
@@ -211,7 +224,11 @@
     socket.send({ type: 'panic', active: !(state && state.settings.panic) });
   });
   $('forget-button').addEventListener('click', () => socket.send({ type: 'forget-offline' }));
-  $('mock-button').addEventListener('click', () => (mock.active ? mock.stop() : mock.start()));
+  $('mock-button').addEventListener('click', () => {
+    if (mock.active) mock.stop();
+    else mock.start(Number($('mock-count-select').value));
+  });
+  $('approve-all-button').addEventListener('click', () => socket.send({ type: 'approve-all' }));
   for (const radio of document.querySelectorAll('input[name="layout"]')) {
     radio.addEventListener('change', () => {
       if (radio.checked) socket.send({ type: 'set-setting', name: 'layout', value: radio.value });

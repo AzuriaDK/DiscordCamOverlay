@@ -2,7 +2,8 @@
 
 /** Overlayets DOM-logik. Alt udseende ligger i overlay.css og styres af klasser/data-*. */
 (() => {
-  const SLOT_COUNT = 6;
+  const SLOT_COUNT = 16;
+  const HEIGHTS = [180, 270, 360, 540, 720, 1080];
   const LEAVE_MS = 250; // Skal være mindst lige så lang som udtoningen i overlay.css.
   const OFFLINE_GRACE_MS = 3000;
 
@@ -15,6 +16,10 @@
   const flag = (name) => (['0', '1'].includes(params.get(name)) ? params.get(name) : null);
   const labelsOverride = flag('labels');
   const borderOverride = flag('border');
+  /** ?mode=slots&count=12 låser antallet af pladser; ellers bestemmer serveren. */
+  const countParam = Number(params.get('count'));
+  const fixedCount =
+    Number.isInteger(countParam) && countParam >= 1 && countParam <= SLOT_COUNT ? countParam : null;
 
   const body = document.body;
   const stage = document.getElementById('stage');
@@ -58,32 +63,91 @@
     el.classList.toggle('is-connecting', Boolean(participant && !tile.video.srcObject));
   }
 
-  function setGeometry(count) {
-    const columns = Math.max(1, Math.ceil(Math.sqrt(count)));
-    stage.dataset.count = count;
-    stage.style.setProperty('--count', Math.max(1, count));
-    stage.style.setProperty('--columns', columns);
-    stage.style.setProperty('--rows', Math.max(1, Math.ceil(count / columns)));
-    stage.style.setProperty('--half', Math.max(1, Math.ceil(count / 2)));
-    stage.style.setProperty('--rest', Math.max(1, count - 1));
+  /**
+   * Hvor mange felter i bredden (cols) og højden (rows) et layout skal have plads til.
+   * `size` vælger den største feltstørrelse i overlay.css.
+   */
+  function geometry(layout, count) {
+    const n = Math.max(1, count);
+    const size = (value, few, some) => (value <= few ? 'few' : value <= some ? 'some' : 'many');
+    const lines = n <= 6 ? 1 : Math.max(2, Math.ceil(n / 8));
+    switch (layout) {
+      case 'left-column':
+      case 'right-column':
+        return { cols: lines, rows: Math.ceil(n / lines), size: size(n, 6, 9) };
+      case 'block-left':
+      case 'block-right': {
+        const cols = n <= 6 ? 2 : n <= 9 ? 3 : 4;
+        return { cols, rows: Math.ceil(n / cols), size: size(n, 6, 9) };
+      }
+      case 'sides':
+        return { cols: 2, rows: Math.ceil(n / 2), size: size(n, 6, 9) };
+      case 'corners': {
+        const perCorner = Math.ceil(n / 4);
+        const cols = perCorner === 1 ? 1 : 2;
+        return { cols: cols * 2, rows: Math.ceil(perCorner / cols) * 2, size: size(n, 4, 8) };
+      }
+      case 'grid': {
+        const cols = Math.ceil(Math.sqrt(n));
+        return { cols, rows: Math.ceil(n / cols), size: 'few' };
+      }
+      case 'spotlight': {
+        const rest = Math.max(1, n - 1); // Kolonnen ved siden af det store kamera.
+        const cols = rest <= 4 ? 1 : rest <= 8 ? 2 : Math.max(3, Math.ceil(rest / 5));
+        return { cols, rows: Math.ceil(rest / cols), size: size(rest, 4, 8) };
+      }
+      default:
+        return { cols: Math.ceil(n / lines), rows: lines, size: size(n, 6, 9) };
+    }
   }
 
-  /** Plads 1, 2, 3 ... Bestemmer både rækkefølge og side i layouts med to sider. */
+  function setGeometry(layout, count) {
+    const { cols, rows, size } = geometry(layout, count);
+    stage.dataset.count = count;
+    stage.dataset.size = size;
+    stage.style.setProperty('--cols', cols);
+    stage.style.setProperty('--rows', rows);
+  }
+
+  /** Plads 1, 2, 3 ... Bestemmer rækkefølge, side (sides) og hjørne (corners). */
   function setIndex(tile, index) {
-    tile.el.dataset.index = index;
-    tile.el.dataset.side = index % 2 ? 'left' : 'right';
-    tile.el.style.setProperty('--index', index);
+    const { dataset, style } = tile.el;
+    const place = Math.floor((index - 1) / 4);
+    dataset.index = index;
+    dataset.side = index % 2 ? 'left' : 'right';
+    dataset.corner = ['top-left', 'top-right', 'bottom-left', 'bottom-right'][(index - 1) % 4];
+    style.setProperty('--index', index);
+    style.setProperty('--corner-x', place % 2);
+    style.setProperty('--corner-y', Math.floor(place / 2));
+  }
+
+  /** Fortæl afsenderen, hvor store felterne er, så der ikke sendes unødigt mange pixels. */
+  let lastHeights = '';
+  function reportHeights() {
+    const heights = {};
+    for (const tile of [...slotTiles.values(), ...gridTiles.values()]) {
+      if (!tile.participantId || tile.el.hidden) continue;
+      const pixels = tile.el.offsetHeight * devicePixelRatio;
+      heights[tile.participantId] = HEIGHTS.find((h) => h >= pixels) || HEIGHTS.at(-1);
+    }
+    const json = JSON.stringify(heights);
+    if (json === lastHeights) return;
+    if (socket.send({ type: 'heights', heights })) lastHeights = json;
   }
 
   // --- Visning ----------------------------------------------------------------
 
-  function renderSlots(participants) {
+  function renderSlots(participants, layout, capacity) {
+    if (mode === 'slots') {
+      for (const [slot, tile] of slotTiles) tile.el.hidden = slot > capacity;
+      setGeometry(layout, capacity);
+    }
     for (const [slot, tile] of slotTiles) {
       updateTile(tile, participants.find((p) => p.slot === slot));
     }
   }
 
-  function renderGrid(participants) {
+  function renderGrid(participants, layout) {
     const ids = new Set(participants.map((p) => p.id));
     for (const [id, tile] of gridTiles) {
       if (ids.has(id)) continue;
@@ -104,7 +168,7 @@
       setIndex(tile, i + 1);
       updateTile(tile, p);
     });
-    setGeometry(participants.length);
+    setGeometry(layout, participants.length);
   }
 
   function render(state) {
@@ -113,8 +177,9 @@
     body.dataset.panic = settings.panic ? '1' : '0';
     body.dataset.labels = labelsOverride ?? (settings.showLabels ? '1' : '0');
     body.dataset.border = borderOverride ?? (settings.showSpeakerFrame ? '1' : '0');
-    if (mode === 'grid') renderGrid(participants);
-    else renderSlots(participants);
+    if (mode === 'grid') renderGrid(participants, settings.layout);
+    else renderSlots(participants, settings.layout, fixedCount || state.slotCapacity);
+    reportHeights();
   }
 
   if (mode !== 'grid') {
@@ -126,13 +191,13 @@
       slotTiles.set(slot, tile);
       stage.append(tile.el);
     });
-    setGeometry(slots.length);
   }
 
   // --- Forbindelse --------------------------------------------------------------
 
   let current = {
     settings: { layout: 'bottom-row', showLabels: true, showSpeakerFrame: true, panic: false },
+    slotCapacity: 6,
     participants: []
   };
 
@@ -155,6 +220,7 @@
     hello: { role: 'overlay', mode, slot: fixedSlot },
     onStatus(online) {
       body.dataset.connection = online ? 'online' : 'offline';
+      lastHeights = '';
       if (online) {
         clearTimeout(offlineTimer);
         offlineTimer = null;
@@ -179,6 +245,7 @@
     }
   });
 
+  addEventListener('resize', reportHeights);
   socket.logPageErrors();
   render(current);
 })();

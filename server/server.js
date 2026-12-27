@@ -251,6 +251,15 @@ function applySnapshot(sender, list) {
   sender.participantIds = seen;
 }
 
+/**
+ * Antal pladser i ?mode=slots. Følger det højeste tildelte slotnummer – også for
+ * dem, der ikke er her lige nu – så pladserne ikke flytter sig, når nogen går.
+ */
+function slotCapacity() {
+  const highest = Math.max(0, ...allRecords().map((r) => r.slot || 0));
+  return [6, 8, 12].find((n) => n >= highest) || SLOT_COUNT;
+}
+
 // --- Synlighed --------------------------------------------------------------
 
 /** Den ENESTE funktion, der afgør, hvad et overlay må se. */
@@ -282,6 +291,7 @@ function sync() {
         showSpeakerFrame: settings.showSpeakerFrame,
         panic: settings.panic
       },
+      slotCapacity: slotCapacity(),
       participants: visible.map((p) => ({
         id: p.id,
         name: p.name,
@@ -297,7 +307,8 @@ function sync() {
       subscriptions.get(p.senderId).push({
         overlayId: overlay.id,
         participantId: p.id,
-        epoch: epochs.get(pairKey(overlay.id, p.id)) || 1
+        epoch: epochs.get(pairKey(overlay.id, p.id)) || 1,
+        height: overlay.heights[p.id] || 360
       });
     }
   }
@@ -340,6 +351,8 @@ function describe() {
       senders: [...senders.values()].map((s) => ({
         id: s.id,
         source: s.source,
+        hidden: Boolean(s.hidden),
+        cameras: s.participantIds.size,
         online: Boolean(s.client)
       }))
     }
@@ -375,6 +388,7 @@ function handleHello(client, msg) {
     client.mode = msg.mode === 'slot' && slot ? 'slot' : msg.mode === 'slots' ? 'slots' : 'grid';
     client.slot = client.mode === 'slot' ? slot : null;
     client.visibleIds = new Set();
+    client.heights = {};
   } else if (msg.role !== 'panel' && msg.role !== 'probe') {
     return client.ws.close(1008, 'Ukendt rolle');
   }
@@ -424,6 +438,11 @@ const panelActions = {
     if (!p) return;
     recordOf(p).approved = msg.approved === true;
     log.info('godkendelse', { name: p.name, approved: recordOf(p).approved });
+  },
+  'approve-all'() {
+    const hidden = [...participants.values()].filter((p) => !recordOf(p).approved);
+    for (const p of hidden) recordOf(p).approved = true;
+    log.info('godkend-alle', { names: hidden.map((p) => p.name) });
   },
   'set-slot'(msg) {
     const p = participants.get(msg.id);
@@ -492,6 +511,14 @@ function handleMessage(client, msg) {
       applySnapshot(client.sender, msg.participants);
       return sync();
     }
+    if (msg.type === 'visibility') {
+      const hidden = msg.hidden === true;
+      if (hidden !== Boolean(client.sender.hidden)) {
+        client.sender.hidden = hidden;
+        log.info(hidden ? 'discord-skjult' : 'discord-synlig', { sender: client.sender.id });
+      }
+      return sync();
+    }
     if (msg.type === 'bye') {
       removeSender(client.sender);
       client.sender = null;
@@ -503,6 +530,13 @@ function handleMessage(client, msg) {
 
   if (client.role === 'overlay') {
     if (msg.type === 'answer' || msg.type === 'ice-candidate') return relaySignal(client, msg);
+    if (msg.type === 'heights' && msg.heights && typeof msg.heights === 'object') {
+      // Afsenderen skalerer videoen ned til den størrelse, feltet faktisk har.
+      client.heights = Object.fromEntries(
+        [...client.visibleIds].map((id) => [id, size(msg.heights[id])]).filter(([, h]) => h)
+      );
+      return sync();
+    }
     if (msg.type === 'request-stream' && client.visibleIds.has(msg.participantId)) {
       const key = pairKey(client.id, msg.participantId);
       const current = epochs.get(key) || 1;

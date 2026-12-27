@@ -26,7 +26,7 @@ const LAYOUTS = [
   'grid',
   'spotlight'
 ];
-const SLOT_COUNT = 6;
+const SLOT_COUNT = 16;
 const LOG_LEVELS = ['off', 'info', 'debug'];
 const MAX_RETENTION_DAYS = 90;
 

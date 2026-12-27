@@ -36,7 +36,9 @@
             <div class="card__head">
               <h2 id="participants-heading">Deltagere <span id="participant-count" class="count-pill">0</span></h2>
             </div>
+            <p id="hidden-notice" class="notice notice--hidden" role="alert" hidden>Discord-vinduet er skjult, så kameraerne stopper om lidt. Gør vinduet synligt, eller start Discord med start-discord.bat.</p>
             <p id="participants-empty" class="empty-state">Ingen kameraer fundet endnu. Start capture i extensionen, eller tænd testkameraerne.</p>
+            <button id="approve-all-button" type="button" class="button approve-all" hidden>Godkend alle</button>
             <ul id="participant-list" class="participants"></ul>
             <div class="card__footer">
               <button id="forget-button" type="button" class="button button--ghost">Glem gemte deltagere, der ikke er her</button>
@@ -209,7 +211,16 @@
             <div class="card__head">
               <h2 id="mock-heading">Test uden Discord</h2>
             </div>
-            <button id="mock-button" type="button" class="button button--mock" aria-pressed="false">Start 4 testkameraer</button>
+            <label class="toggle" for="mock-count-select">
+              <span class="toggle__label">Antal</span>
+              <select id="mock-count-select" class="slot-select compact-control">
+                <option value="4">4 kameraer</option>
+                <option value="8">8 kameraer</option>
+                <option value="12">12 kameraer</option>
+                <option value="16">16 kameraer</option>
+              </select>
+            </label>
+            <button id="mock-button" type="button" class="button button--mock" aria-pressed="false">Start testkameraer</button>
             <p class="hint">Testkameraerne kører, så længe dette panel er åbent. De skal godkendes ligesom rigtige deltagere.</p>
           </section>
 
@@ -231,7 +242,7 @@
             </div>
             <label class="toggle" for="log-level-select">
               <span class="toggle__label">Logning</span>
-              <select id="log-level-select" class="slot-select log-control">
+              <select id="log-level-select" class="slot-select compact-control">
                 <option value="off">Slået fra</option>
                 <option value="info">Vigtigste</option>
                 <option value="debug">Alt (debug)</option>
@@ -239,7 +250,7 @@
             </label>
             <label class="toggle" for="log-retention-input">
               <span class="toggle__label">Gem i antal dage</span>
-              <input id="log-retention-input" class="slot-select log-control" type="number" min="1" max="90" step="1" value="7" />
+              <input id="log-retention-input" class="slot-select compact-control" type="number" min="1" max="90" step="1" value="7" />
             </label>
             <a id="log-download" class="button button--ghost" href="/api/logs/latest" download>Hent seneste log</a>
             <p class="hint">Loggen ligger i <code>server/logs</code> på denne computer og indeholder deltagernes navne, men ingen video.</p>

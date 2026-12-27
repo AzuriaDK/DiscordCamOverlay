@@ -9,9 +9,27 @@
  */
 (() => {
   const DWO = (globalThis.DWO = globalThis.DWO || {});
-  const MAX_BITRATE = 2500000;
+  /** Højde på feltet i overlayet -> bitrate. */
+  const BITRATES = [
+    [180, 400000],
+    [270, 700000],
+    [360, 1000000],
+    [540, 1800000],
+    [Infinity, 2500000]
+  ];
   const MAX_FRAMERATE = 30;
   const SAMPLE_MS = 30000;
+  const REFRESH_MS = 5000;
+
+  /** Send aldrig flere pixels, end feltet viser: 16 kameraer i 720p er for tungt at kode. */
+  function encodingFor(track, height) {
+    const source = track.getSettings().height || height;
+    return {
+      maxBitrate: BITRATES.find(([limit]) => height <= limit)[1],
+      maxFramerate: MAX_FRAMERATE,
+      scaleResolutionDownBy: Math.max(1, Math.round((source / height) * 100) / 100)
+    };
+  }
 
   DWO.RtcSender = class RtcSender {
     /** @param {{send: Function, getTrack: (participantId: string) => MediaStreamTrack|null, log?: Function}} options */
@@ -34,7 +52,39 @@
         const item = wanted.get(key);
         if (!item || item.epoch !== conn.epoch) this.close(key);
       }
-      for (const [key, item] of wanted) if (!this.connections.has(key)) this.open(key, item);
+      for (const [key, item] of wanted) {
+        const conn = this.connections.get(key);
+        if (!conn) {
+          this.open(key, item);
+        } else if (conn.height !== item.height) {
+          conn.height = item.height;
+          this.resize(key, conn);
+        }
+      }
+    }
+
+    /** Tilpasser opløsningen uden at afbryde forbindelsen. */
+    resize(key, conn) {
+      conn.queue = conn.queue
+        .then(async () => {
+          if (conn.pc.signalingState === 'closed') return;
+          const [sender] = conn.pc.getSenders();
+          const params = sender.getParameters();
+          const wanted = encodingFor(sender.track, conn.height);
+          const [current] = params.encodings;
+          if (!current || Object.keys(wanted).every((k) => current[k] === wanted[k])) return;
+          Object.assign(current, wanted);
+          await sender.setParameters(params);
+        })
+        .catch((err) => this.fail(key, conn, err));
+    }
+
+    /** Discord skifter selv opløsning undervejs, så skaleringen genberegnes løbende. */
+    refresh() {
+      for (const [key, conn] of this.connections) this.resize(key, conn);
+      if (Date.now() - this.sampledAt < SAMPLE_MS) return;
+      this.sampledAt = Date.now();
+      this.sample();
     }
 
     open(key, item) {
@@ -43,14 +93,17 @@
       if (!track || track.kind !== 'video' || track.readyState !== 'live') return;
 
       const pc = new RTCPeerConnection({ iceServers: [] });
-      const conn = { pc, epoch: item.epoch, participantId: item.participantId, queue: null };
+      const conn = { pc, epoch: item.epoch, participantId: item.participantId, height: item.height || 360, queue: null };
       const address = {
         overlayId: item.overlayId,
         participantId: item.participantId,
         epoch: item.epoch
       };
       this.connections.set(key, conn);
-      this.sampler ||= setInterval(() => this.sample(), SAMPLE_MS);
+      if (!this.sampler) {
+        this.sampledAt = Date.now();
+        this.sampler = setInterval(() => this.refresh(), REFRESH_MS);
+      }
       pc.onconnectionstatechange = () => {
         this.log(pc.connectionState === 'failed' ? 'warn' : 'debug', 'rtc-sender', {
           ...address,
@@ -65,7 +118,7 @@
       };
       pc.addTransceiver(track, {
         direction: 'sendonly',
-        sendEncodings: [{ maxBitrate: MAX_BITRATE, maxFramerate: MAX_FRAMERATE }]
+        sendEncodings: [encodingFor(track, conn.height)]
       });
       conn.queue = (async () => {
         await pc.setLocalDescription();

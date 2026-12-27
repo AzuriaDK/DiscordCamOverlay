@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Test-tilstand: 4 syntetiske canvas-kameraer, der bruger samme protokol,
+ * Test-tilstand: op til 16 syntetiske canvas-kameraer, der bruger samme protokol,
  * godkendelse, slots og WebRTC-afsender som extensionen.
  */
 (() => {
@@ -9,12 +9,12 @@
   const FPS = 25;
   const WIDTH = 640;
   const HEIGHT = 360;
-  const PEOPLE = [
-    { name: 'Test Anna', hue: 265 },
-    { name: 'Test Bo', hue: 200 },
-    { name: 'Test Clara', hue: 20 },
-    { name: 'Test David', hue: 140 }
+  const NAMES = [
+    'Anna', 'Bo', 'Clara', 'David', 'Emma', 'Frederik', 'Gry', 'Hans',
+    'Ida', 'Jonas', 'Karen', 'Lars', 'Mette', 'Niels', 'Olivia', 'Peter'
   ];
+  /** Gylden vinkel giver tydeligt forskellige farver, uanset antal. */
+  const PEOPLE = NAMES.map((name, i) => ({ name: `Test ${name}`, hue: (265 + i * 137) % 360 }));
 
   DWO.MockSource = class MockSource {
     constructor({ url, onChange = () => {} }) {
@@ -22,12 +22,12 @@
       this.active = false;
     }
 
-    start() {
+    start(count = 4) {
       if (this.active) return;
       this.active = true;
       const session = Math.random().toString(36).slice(2, 10);
 
-      this.cameras = PEOPLE.map((person, i) => {
+      this.cameras = PEOPLE.slice(0, count).map((person, i) => {
         const canvas = document.createElement('canvas');
         canvas.width = WIDTH;
         canvas.height = HEIGHT;
