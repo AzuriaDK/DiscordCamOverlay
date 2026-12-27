@@ -1,5 +1,5 @@
 /*
- * Funktionelt standardlayout. UI-agenten kan frit omskrive denne fil.
+ * OBS Browser Source overlay (1920x1080, 100 % transparent baggrund).
  *
  * Tilstande (sættes af overlay.js):
  *   body   data-mode="grid|slots|slot"  data-layout="bottom-row|right-column|grid|corners"
@@ -9,31 +9,48 @@
  *          data-index data-slot data-source="discord|mock" data-kind="camera|screen"  --index
  */
 :root {
-  --stage-padding: 40px;
+  --stage-padding: 36px;
   --gap: 20px;
-  --tile-max-width: 480px;
-  --tile-max-height: 270px;
-  --tile-radius: 12px;
-  --tile-bg: #1e1f22;
-  --label-bg: rgba(0, 0, 0, 0.65);
-  --label-color: #fff;
-  --speaking-color: #23a55a;
-  --frame-width: 4px;
+  --tile-max-width: 460px;
+  --tile-max-height: 258px;
+  --tile-radius: 14px;
+  --tile-bg: #14161a;
+  --tile-rim: rgba(255, 255, 255, 0.14);
+  --tile-outline: rgba(0, 0, 0, 0.72);
+  --tile-shadow:
+    0 0 0 1px var(--tile-outline),
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    0 3px 8px rgba(0, 0, 0, 0.36);
+
+  --speaking-color: #2ecc71;
+  --speaking-glow: rgba(46, 204, 113, 0.42);
+  --speaking-soft: rgba(46, 204, 113, 0.22);
+
+  --label-bg: rgba(14, 16, 20, 0.76);
+  --label-border: rgba(255, 255, 255, 0.14);
+  --label-color: #f4f6fa;
+
   --fade: 200ms; /* Må ikke overstige LEAVE_MS (250) i overlay.js. */
   --free-width: calc(100vw - 2 * var(--stage-padding));
   --free-height: calc(100vh - 2 * var(--stage-padding));
 }
 
-* { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 html,
 body {
   margin: 0;
+  padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: rgba(0, 0, 0, 0);
-  font-family: system-ui, 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .stage {
@@ -42,9 +59,10 @@ body {
   padding: var(--stage-padding);
   display: flex;
   gap: var(--gap);
+  overflow: hidden;
 }
 
-/* --- Felt ----------------------------------------------------------------- */
+/* --- Kamera-kort ---------------------------------------------------------- */
 
 .tile {
   position: relative;
@@ -55,47 +73,178 @@ body {
   overflow: hidden;
   border-radius: var(--tile-radius);
   background: var(--tile-bg);
+  box-shadow: var(--tile-shadow);
   opacity: 0;
-  transition: opacity var(--fade);
+  visibility: hidden;
+  transform: scale(0.96);
+  transition:
+    opacity var(--fade) cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--fade) cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    visibility 0s linear var(--fade);
+  will-change: opacity, transform;
 }
-.tile.is-visible { opacity: 1; }
-.tile.is-empty { visibility: hidden; }
-.tile.is-leaving { display: none; }
+
+.tile.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition:
+    opacity var(--fade) cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--fade) cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    visibility 0s linear 0s;
+}
+
+.tile.is-empty {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.96);
+  pointer-events: none;
+}
+
+/*
+ * Når en deltager forsvinder i mode=grid, er video og navn allerede ryddet.
+ * Kortet tages ud af flex-flowet, så det aldrig optager plads eller skubber
+ * til de øvrige kort, mens det tomme kort toner blødt ud inden for 200 ms.
+ */
+.tile.is-leaving {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: visible;
+  animation: tile-leave var(--fade) ease-out forwards;
+}
+
+@keyframes tile-leave {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
 
 .tile__video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: transparent;
 }
-.tile[data-kind='screen'] .tile__video { object-fit: contain; }
+
+.tile[data-kind='screen'] .tile__video {
+  object-fit: contain;
+  background: #0d0e11;
+}
+
+/* --- Indre ramme & taler-glow (ingen layout-forskydning) ------------------ */
 
 .tile__frame {
   position: absolute;
   inset: 0;
-  border: var(--frame-width) solid transparent;
   border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--tile-rim);
+  transition: box-shadow 180ms ease;
 }
-body[data-border='1'] .tile.is-speaking .tile__frame { border-color: var(--speaking-color); }
+
+.tile__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 3px var(--speaking-color),
+    inset 0 0 18px var(--speaking-glow);
+  transition: opacity 180ms ease;
+}
+
+body[data-border='1'] .tile.is-speaking.is-visible {
+  box-shadow:
+    0 0 0 2px var(--speaking-color),
+    0 0 22px var(--speaking-glow),
+    0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+body[data-border='1'] .tile.is-speaking.is-visible .tile__frame::after {
+  opacity: 1;
+  animation: speaking-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes speaking-pulse {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* --- Navneskilt (glass pill-badge) ---------------------------------------- */
 
 .tile__label {
   position: absolute;
   left: 12px;
   bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   max-width: calc(100% - 24px);
-  padding: 4px 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--label-border);
+  background: var(--label-bg);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+  color: var(--label-color);
+  font-size: clamp(13px, 0.95vw, 18px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.tile__label::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.32);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+body[data-border='1'] .tile.is-speaking .tile__label {
+  border-color: rgba(46, 204, 113, 0.55);
+  background: rgba(14, 22, 18, 0.82);
+}
+
+body[data-border='1'] .tile.is-speaking .tile__label::before {
+  background: var(--speaking-color);
+  box-shadow: 0 0 8px var(--speaking-color);
+}
+
+.tile__name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 6px;
-  background: var(--label-bg);
-  color: var(--label-color);
-  font-size: 20px;
-  font-weight: 600;
 }
-body[data-labels='0'] .tile__label { display: none; }
 
-/* --- Layout-presets (mode=grid og mode=slots) ------------------------------ */
+.tile.is-empty .tile__label,
+body[data-labels='0'] .tile__label {
+  display: none;
+}
+
+/* --- Layout-presets (mode=grid og mode=slots) ----------------------------- */
 
 [data-layout='bottom-row'] .stage {
   align-items: flex-end;
@@ -132,25 +281,64 @@ body[data-labels='0'] .tile__label { display: none; }
   );
 }
 
+[data-layout='corners'] .stage {
+  display: block;
+}
 [data-layout='corners'] .tile {
   position: absolute;
-  width: var(--tile-max-width);
+  width: min(
+    var(--tile-max-width),
+    calc((var(--free-width) - 2 * var(--gap)) / 3)
+  );
 }
-[data-layout='corners'] .tile:is([data-index='1'], [data-index='2'], [data-index='5']) { top: var(--stage-padding); }
-[data-layout='corners'] .tile:is([data-index='3'], [data-index='4'], [data-index='6']) { bottom: var(--stage-padding); }
-[data-layout='corners'] .tile:is([data-index='1'], [data-index='3']) { left: var(--stage-padding); }
-[data-layout='corners'] .tile:is([data-index='2'], [data-index='4']) { right: var(--stage-padding); }
-[data-layout='corners'] .tile:is([data-index='5'], [data-index='6']) { left: calc(50% - var(--tile-max-width) / 2); }
+[data-layout='corners'] .tile:is([data-index='1'], [data-index='2'], [data-index='5']) {
+  top: var(--stage-padding);
+}
+[data-layout='corners'] .tile:is([data-index='3'], [data-index='4'], [data-index='6']) {
+  bottom: var(--stage-padding);
+}
+[data-layout='corners'] .tile:is([data-index='1'], [data-index='3']) {
+  left: var(--stage-padding);
+}
+[data-layout='corners'] .tile:is([data-index='2'], [data-index='4']) {
+  right: var(--stage-padding);
+}
+[data-layout='corners'] .tile:is([data-index='5'], [data-index='6']) {
+  left: 50%;
+  translate: -50% 0;
+}
 /* Hjørne-layoutet har seks pladser; flere deltagere vises ikke. */
-[data-layout='corners'] .tile:not(:is([data-index='1'], [data-index='2'], [data-index='3'], [data-index='4'], [data-index='5'], [data-index='6'])) { display: none; }
+[data-layout='corners'] .tile:not(:is([data-index='1'], [data-index='2'], [data-index='3'], [data-index='4'], [data-index='5'], [data-index='6'])) {
+  display: none;
+}
 
-/* --- Én slot i fuld størrelse (?slot=N) ------------------------------------ */
+/* --- Én slot i fuld størrelse (?slot=N) ----------------------------------- */
 
-[data-mode='slot'] .stage { padding: 0; }
+[data-mode='slot'] .stage {
+  padding: 0;
+}
 [data-mode='slot'] .stage .tile {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+[data-mode='slot'] .stage .tile.is-visible {
+  transform: none;
+}
+[data-mode='slot'] .stage .tile.is-speaking.is-visible {
+  box-shadow: none;
+}
+[data-mode='slot'] .stage .tile__frame {
+  box-shadow: none;
+}
+[data-mode='slot'] .stage .tile__label {
+  left: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 32px);
+  font-size: clamp(14px, 3.2vw, 24px);
 }

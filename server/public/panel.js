@@ -102,7 +102,9 @@
     $('panic-notice').hidden = !settings.panic;
     $('panic-button').setAttribute('aria-pressed', String(settings.panic));
     setText($('panic-button'), settings.panic ? 'Ophæv panik og vis igen' : 'PANIK: Skjul alle');
-    if (document.activeElement !== $('layout-select')) $('layout-select').value = settings.layout;
+    for (const radio of document.querySelectorAll('input[name="layout"]')) {
+      radio.checked = radio.value === settings.layout;
+    }
     for (const input of document.querySelectorAll('[data-setting]')) {
       input.checked = settings[input.dataset.setting];
     }
@@ -136,8 +138,13 @@
       button.addEventListener('click', async () => {
         const ok = await copy(input);
         setText(button, ok ? 'Kopieret' : 'Tryk Ctrl+C');
+        if (ok) button.dataset.copied = '1';
+        else delete button.dataset.copied;
         clearTimeout(timer);
-        timer = setTimeout(() => setText(button, 'Kopiér'), 1500);
+        timer = setTimeout(() => {
+          setText(button, 'Kopiér');
+          delete button.dataset.copied;
+        }, 1500);
       });
       urlRows.set(overlay.id, row);
       $('url-list').append(row);
@@ -195,9 +202,11 @@
   });
   $('forget-button').addEventListener('click', () => socket.send({ type: 'forget-offline' }));
   $('mock-button').addEventListener('click', () => (mock.active ? mock.stop() : mock.start()));
-  $('layout-select').addEventListener('change', (event) => {
-    socket.send({ type: 'set-setting', name: 'layout', value: event.target.value });
-  });
+  for (const radio of document.querySelectorAll('input[name="layout"]')) {
+    radio.addEventListener('change', () => {
+      if (radio.checked) socket.send({ type: 'set-setting', name: 'layout', value: radio.value });
+    });
+  }
   for (const input of document.querySelectorAll('[data-setting]')) {
     input.addEventListener('change', () => {
       socket.send({ type: 'set-setting', name: input.dataset.setting, value: input.checked });

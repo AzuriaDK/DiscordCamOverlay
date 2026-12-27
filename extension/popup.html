@@ -7,39 +7,61 @@
   </head>
   <!-- data-connection og data-capturing sættes af popup.js -->
   <body data-connection="offline" data-capturing="0">
-    <header class="topbar">
-      <h1>Discord-overlay</h1>
-      <p id="connection-status" class="status" role="status" data-state="offline">Afbrudt</p>
-    </header>
+    <div class="popup">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="14" height="14" rx="3" />
+              <path d="m16 10 6-3v10l-6-3" />
+            </svg>
+          </span>
+          <h1>Discord-overlay</h1>
+        </div>
+        <p id="connection-status" class="status" role="status" data-state="offline">Afbrudt</p>
+      </header>
 
-    <button id="capture-button" type="button" class="button button--primary" aria-pressed="false">Start capture</button>
-    <p id="tab-status" class="hint"></p>
+      <section class="card card--capture" aria-label="Capture">
+        <button id="capture-button" type="button" class="button button--primary" aria-pressed="false">Start capture</button>
+        <p id="tab-status" class="hint"></p>
+      </section>
 
-    <section aria-label="Kilder">
-      <label class="toggle"><input id="include-self-toggle" type="checkbox" data-setting="includeSelf" /> Medtag eget kamera</label>
-      <label class="toggle"><input id="include-screens-toggle" type="checkbox" data-setting="includeScreens" /> Medtag skærmdelinger</label>
-    </section>
+      <section class="card" aria-label="Kilder">
+        <div class="toggle-list">
+          <label class="toggle">
+            <span class="toggle__label">Medtag eget kamera</span>
+            <input id="include-self-toggle" class="switch" type="checkbox" data-setting="includeSelf" />
+          </label>
+          <label class="toggle">
+            <span class="toggle__label">Medtag skærmdelinger</span>
+            <input id="include-screens-toggle" class="switch" type="checkbox" data-setting="includeScreens" />
+          </label>
+        </div>
+      </section>
 
-    <form id="server-form">
-      <label for="server-url-input">Server-URL</label>
-      <div class="row">
-        <input id="server-url-input" type="text" inputmode="url" spellcheck="false" autocomplete="off" />
-        <button id="server-url-button" type="submit" class="button">Gem</button>
-      </div>
-      <p id="server-url-error" class="error" role="alert" hidden></p>
-    </form>
+      <form id="server-form" class="card">
+        <label class="field-label" for="server-url-input">Server-URL</label>
+        <div class="row">
+          <input id="server-url-input" type="text" inputmode="url" spellcheck="false" autocomplete="off" />
+          <button id="server-url-button" type="submit" class="button">Gem</button>
+        </div>
+        <p id="server-url-error" class="error" role="alert" hidden></p>
+      </form>
 
-    <section aria-labelledby="debug-heading">
-      <h2 id="debug-heading">Fundne videoer (<span id="debug-count">0</span>)</h2>
-      <ul id="debug-list" class="debug"></ul>
-    </section>
+      <section class="card card--debug" aria-labelledby="debug-heading">
+        <div class="card__head">
+          <h2 id="debug-heading">Fundne videoer <span id="debug-count" class="count-pill">0</span></h2>
+        </div>
+        <ul id="debug-list" class="debug"></ul>
+      </section>
+    </div>
 
     <template id="debug-template">
       <li class="debug__item" data-video-id="" data-status="" data-kind="">
         <div class="debug__head">
           <span class="debug__speaking" data-role="speaking" role="img" aria-label="Taler ikke"></span>
-          <strong data-field="name"></strong>
-          <span data-field="status"></span>
+          <strong class="debug__name" data-field="name"></strong>
+          <span class="debug__status" data-field="status"></span>
         </div>
         <p class="debug__meta" data-field="meta"></p>
         <p class="debug__reason" data-field="reason"></p>
