@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>Discord-overlay</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <!-- data-connection og data-capturing sættes af popup.js -->
+  <body data-connection="offline" data-capturing="0">
+    <header class="topbar">
+      <h1>Discord-overlay</h1>
+      <p id="connection-status" class="status" role="status" data-state="offline">Afbrudt</p>
+    </header>
+
+    <button id="capture-button" type="button" class="button button--primary" aria-pressed="false">Start capture</button>
+    <p id="tab-status" class="hint"></p>
+
+    <section aria-label="Kilder">
+      <label class="toggle"><input id="include-self-toggle" type="checkbox" data-setting="includeSelf" /> Medtag eget kamera</label>
+      <label class="toggle"><input id="include-screens-toggle" type="checkbox" data-setting="includeScreens" /> Medtag skærmdelinger</label>
+    </section>
+
+    <form id="server-form">
+      <label for="server-url-input">Server-URL</label>
+      <div class="row">
+        <input id="server-url-input" type="text" inputmode="url" spellcheck="false" autocomplete="off" />
+        <button id="server-url-button" type="submit" class="button">Gem</button>
+      </div>
+      <p id="server-url-error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section aria-labelledby="debug-heading">
+      <h2 id="debug-heading">Fundne videoer (<span id="debug-count">0</span>)</h2>
+      <ul id="debug-list" class="debug"></ul>
+    </section>
+
+    <template id="debug-template">
+      <li class="debug__item" data-video-id="" data-status="" data-kind="">
+        <div class="debug__head">
+          <span class="debug__speaking" data-role="speaking" role="img" aria-label="Taler ikke"></span>
+          <strong data-field="name"></strong>
+          <span data-field="status"></span>
+        </div>
+        <p class="debug__meta" data-field="meta"></p>
+        <p class="debug__reason" data-field="reason"></p>
+      </li>
+    </template>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

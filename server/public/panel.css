@@ -1,0 +1,106 @@
+/* Funktionelt standardlayout til browser og smal OBS-dock. Kan frit omskrives af UI-agenten. */
+:root {
+  color-scheme: dark;
+  --bg: #1a1b1e;
+  --surface: #26282c;
+  --surface-hover: #33363b;
+  --border: #3f4248;
+  --text: #f2f3f5;
+  --muted: #b5bac1;
+  --ok: #3ba55d;
+  --danger: #c9302c;
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0 auto;
+  padding: 12px;
+  max-width: 720px;
+  min-width: 280px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, 'Segoe UI', sans-serif;
+}
+
+h1 { margin: 0; font-size: 18px; }
+h2 { margin: 20px 0 8px; font-size: 15px; }
+ul { margin: 0; padding: 0; list-style: none; }
+.hint { margin: 6px 0; color: var(--muted); }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.status { margin: 0; }
+.status::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.status[data-state='online']::before { background: var(--ok); }
+
+.button,
+select {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.button { cursor: pointer; }
+.button:hover { background: var(--surface-hover); }
+.button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.button--panic {
+  width: 100%;
+  min-height: 48px;
+  border-color: transparent;
+  background: var(--danger);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.button--panic:hover { background: #a92723; }
+.button--panic[aria-pressed='true'] { background: var(--surface); border-color: var(--danger); }
+.notice { margin: 8px 0 0; font-weight: 600; }
+
+.participant {
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.participant__head { display: flex; align-items: center; gap: 8px; }
+.participant__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.participant__state { color: var(--muted); }
+.participant__speaking { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.participant.is-speaking .participant__speaking { background: var(--ok); }
+.participant__meta { margin: 2px 0 8px; color: var(--muted); }
+.participant__controls { display: flex; gap: 8px; }
+.participant__controls > * { flex: 1; min-width: 0; background: var(--bg); }
+
+.field { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.toggle { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+
+.url { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-bottom: 10px; }
+.url__clients { color: var(--muted); }
+.url__value {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 12px ui-monospace, Consolas, monospace;
+}
+
+.clients { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin: 0; }
+.clients dd { margin: 0; }

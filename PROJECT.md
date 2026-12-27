@@ -1,0 +1,119 @@
+# Discord Web til OBS: projektbeskrivelse
+
+Lokal, selv-hostet prototype. En Chromium-extension finder webcams i et Discord Web-opkald og sender dem som ren video til transparente overlays i OBS Studio. Alt kører på samme maskine på `127.0.0.1:3030`.
+
+## Ufravigelige regler
+
+1. Brug konsekvent `127.0.0.1`, ikke `localhost`. Det undgår problemer med IPv4/IPv6.
+2. Kun video: `track.clone()` fra `video.srcObject`. Send **aldrig** lyd-tracks.
+3. Ingen direkte WebSocket eller `fetch` i `content.js`. Alt går via `background.js`, som ikke er underlagt Discords `connect-src`-CSP.
+4. Ingen Discord-tokens, bots, uofficielle API-kald eller hashede CSS-klassenavne.
+5. Intet tungt build-step: vanilla HTML/CSS/JS + Node.js/Express/ws.
+6. Ingen eksterne STUN/TURN-servere: altid `{ iceServers: [] }`.
+7. **UI-agenten må ikke ændre** WebRTC-signalering, `server.js`, `background.js`, `content.js` eller `manifest.json`. Det omfatter også `server/lib/`, `rtc-sender.js`, `rtc-viewer.js`, `ws-client.js`, `mock-source.js` og `tick-worker.js`.
+
+`npm run validate` kontrollerer flere af reglerne automatisk.
+
+## Dataflow
+
+```
+Discord Web-fane                         Node-server :3030              OBS / browser
+┌───────────────────────┐               ┌──────────────────┐          ┌──────────────┐
+│ content.js            │  port         │ deltagerregister │   WS     │ overlay.html │
+│  <video> → clone()    ├──────────┐    │ godkendelse/slot ├──────────┤ rtc-viewer   │
+│  rtc-sender.js        │          │    │ signalering      │          └──────▲───────┘
+└──────────┬────────────┘    background │ config.json      │   WS     ┌──────┴───────┐
+           │                    .js ─WS─┤                  ├──────────┤ panel.html   │
+           │                            └──────────────────┘          │ (+ mock)     │
+           └───────────────── WebRTC-video, direkte ─────────────────►└──────────────┘
+```
+
+Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (overlay, deltager), og kun når deltageren er godkendt til netop det overlay.
+
+## Filer
+
+| Fil | Ansvar | UI-agent |
+|---|---|---|
+| `server/server.js` | HTTP, adgangskontrol, register, synlighed, signalering | Nej |
+| `server/lib/config.js` | Indlæser, validerer og gemmer `config.json` | Nej |
+| `server/config.example.json` | Skabelon; kopieres til `config.json` ved første start | Nej |
+| `server/public/overlay.html` / `.css` | Overlayets markup og udseende | **Ja** |
+| `server/public/overlay.js` | Overlayets DOM-tilstande | Nej |
+| `server/public/panel.html` / `.css` | Panelets markup og udseende | **Ja** |
+| `server/public/panel.js` | Panelets DOM-logik | Nej |
+| `server/public/rtc-viewer.js` | Modtager video, overvåger frames, genopretter | Nej |
+| `server/public/rtc-sender.js` | Sender video. **Identisk kopi** i `extension/` | Nej |
+| `server/public/ws-client.js` | WebSocket med genforbindelse | Nej |
+| `server/public/mock-source.js`, `tick-worker.js` | 4 syntetiske testkameraer | Nej |
+| `server/scripts/validate.js`, `smoke.js` | Tjek og smoke-test | Nej |
+| `server/scripts/generate-obs.js` | Skriver OBS-filen ud fra `config.json` | Nej |
+| `extension/manifest.json` | Manifest V3 | Nej |
+| `extension/background.js` | Service worker; ejer WebSocket-forbindelserne | Nej |
+| `extension/content.js` | Finder videoer, navne og taler-status | Nej |
+| `extension/popup.html` / `.css` | Popup'ens markup og udseende | **Ja** |
+| `extension/popup.js` | Popup'ens DOM-logik | Nej |
+| `obs/discord-web-overlay-scenes.json` | Genereret Scene Collection; redigér generatoren i stedet | Nej |
+
+## Kontrakt for styling
+
+HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<script>` bevares.
+
+**Overlay**
+
+| Sted | Attribut/klasse | Betydning |
+|---|---|---|
+| `body` | `data-mode="grid\|slots\|slot"` | Visningstype fra URL'en |
+| `body` | `data-layout="bottom-row\|right-column\|grid\|corners"` | Valgt preset |
+| `body` | `data-labels="0\|1"`, `data-border="0\|1"` | Navneskilt og taler-ramme. URL-parametre vinder over panelet |
+| `body` | `data-connection="online\|offline"`, `data-panic="0\|1"` | Driftstilstand |
+| `#stage` | `data-count`, `--count`, `--columns`, `--rows` | Antal felter og beregnet gitter |
+| `.tile` | `.is-empty` | Ingen deltager på pladsen |
+| `.tile` | `.is-connecting` | Deltager tildelt, men ingen video endnu |
+| `.tile` | `.is-visible` | Video vises |
+| `.tile` | `.is-speaking` | Taler lige nu |
+| `.tile` | `.is-leaving` | Fjernes om 250 ms; `srcObject` er allerede nulstillet |
+| `.tile` | `data-index`, `--index`, `data-slot`, `data-participant-id`, `data-source`, `data-kind` | Placering og identitet |
+
+- Sortér med `order: var(--index)`. Flyttede `<video>`-noder blinker sort.
+- En udtoning på `.is-leaving` må højst vare 250 ms (`LEAVE_MS` i `overlay.js`).
+- `slots` har altid 6 felter, så ingen flytter sig. `corners` viser højst 6 deltagere.
+
+**Panel:** `body[data-connection][data-panic]`, `.participant[data-source][data-kind][data-approved][data-online].is-speaking`, `.url[data-overlay][data-clients]`, `aria-pressed` på `#panic-button` og `#mock-button`.
+
+**Popup:** `body[data-connection][data-capturing]`, `.debug__item[data-status="sending|paused|filtered"][data-kind].is-speaking`, `aria-pressed` på `#capture-button`.
+
+## WebSocket-protokol
+
+Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, `panel` og `probe`.
+
+| Fra | Besked | Indhold |
+|---|---|---|
+| sender | `participants` | Fuldt snapshot: `id, name, hasName, kind, width, height, speaking` |
+| sender | `offer`, `ice-candidate` | `overlayId, participantId, epoch` + `sdp` / `candidate` |
+| sender | `bye` | Fjern mine deltagere med det samme |
+| overlay | `answer`, `ice-candidate` | `participantId, epoch` + `sdp` / `candidate` |
+| overlay | `request-stream` | Forbindelsen er død; serveren hæver `epoch` |
+| panel | `set-approved`, `set-slot` | `id` + `approved` / `slot` |
+| panel | `set-setting`, `panic`, `forget-offline` | `name, value` / `active` / – |
+| server | `state` | Til overlay (kun synlige deltagere) og panel (alt) |
+| server | `subscriptions` | Til sender: hvilke (overlay, deltager) der skal være forbundet |
+
+`subscriptions` og `state` er fulde ønskelister, som modtageren afstemmer sig efter. `epoch` nummererer forbindelsesforsøg, så forsinkede beskeder fra et gammelt forsøg ignoreres.
+
+## Designvalg
+
+- **Synlighed afgøres ét sted:** `visibleFor()` i `server.js`. PANIK giver en tom liste; overlays rydder straks, og afsenderen lukker forbindelserne. PANIK gemmes og overlever en genstart.
+- **Nye deltagere er skjult**, til de godkendes, medmindre Auto-godkend er slået til.
+- **Godkendelse og slot følger navnet** og gemmes i `config.json`. Dubletter af et navn, navneskift og genbrugte tracks kræver ny godkendelse. Mock og deltagere uden navn gemmes ikke.
+- **En slot har én ejer.** Vælges en optaget slot, bliver den tidligere ejer "Ikke tildelt".
+- **Adgangskontrol:** Serveren tjekker `Host` og `Origin`, fordi enhver hjemmeside ellers kunne forbinde til `127.0.0.1` og hente videoen. Der er ingen adgangskode, så brug kun et netværk, du stoler på.
+- **Service worker-genstart:** Serveren beholder en afsender i 5 sekunder, og WebRTC-forbindelserne ligger i `content.js`, så billedet fortsætter.
+- **Mistet server:** Overlays rydder efter 3 sekunder, fordi PANIK ikke virker uden server.
+
+## Skift til LAN-IP
+
+Ret `host` i `server/config.json`. Den styrer både lytte-adressen og alle viste URL'er. Se README for de følgetrin, der ligger uden for serveren.
+
+## Når Discord ændrer sit design
+
+Alle gæt om siden ligger i afsnittet "Heuristikker" i `content.js`: navn, skærmdeling, eget kamera og taler-ramme. Popup'ens liste viser, hvorfor en video er filtreret fra.

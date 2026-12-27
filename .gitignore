@@ -1,0 +1,4 @@
+node_modules/
+server/config.json
+server/config.json.tmp
+server/config.invalid-*.json

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overlay-panel</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <!-- data-connection og data-panic sættes af panel.js -->
+  <body data-connection="offline" data-panic="0">
+    <header class="topbar">
+      <h1>Overlay-panel</h1>
+      <p id="server-status" class="status" role="status" data-state="offline">Afbrudt</p>
+    </header>
+
+    <main>
+      <section id="panic-section" aria-label="Nødstop">
+        <button id="panic-button" type="button" class="button button--panic" aria-pressed="false">PANIK: Skjul alle</button>
+        <p id="panic-notice" class="notice" role="alert" hidden>Alt er skjult på alle overlays.</p>
+      </section>
+
+      <section id="participants-section" aria-labelledby="participants-heading">
+        <h2 id="participants-heading">Deltagere (<span id="participant-count">0</span>)</h2>
+        <p id="participants-empty" class="hint">Ingen kameraer fundet endnu. Start capture i extensionen, eller tænd testkameraerne nedenfor.</p>
+        <ul id="participant-list" class="participants"></ul>
+        <button id="forget-button" type="button" class="button">Glem gemte deltagere, der ikke er her</button>
+      </section>
+
+      <section id="settings-section" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Visning</h2>
+        <label class="field" for="layout-select">
+          <span>Layout</span>
+          <select id="layout-select">
+            <option value="bottom-row">Række i bunden</option>
+            <option value="right-column">Kolonne til højre</option>
+            <option value="grid">Gitter</option>
+            <option value="corners">Hjørner</option>
+          </select>
+        </label>
+        <label class="toggle"><input id="auto-approve-toggle" type="checkbox" data-setting="autoApprove" /> Auto-godkend nye</label>
+        <label class="toggle"><input id="labels-toggle" type="checkbox" data-setting="showLabels" /> Vis navneskilte</label>
+        <label class="toggle"><input id="border-toggle" type="checkbox" data-setting="showSpeakerFrame" /> Vis taler-ramme</label>
+      </section>
+
+      <section id="mock-section" aria-labelledby="mock-heading">
+        <h2 id="mock-heading">Test uden Discord</h2>
+        <button id="mock-button" type="button" class="button" aria-pressed="false">Start 4 testkameraer</button>
+        <p class="hint">Testkameraerne kører, så længe dette panel er åbent. De skal godkendes ligesom rigtige deltagere.</p>
+      </section>
+
+      <section id="urls-section" aria-labelledby="urls-heading">
+        <h2 id="urls-heading">Overlay-URL'er til OBS</h2>
+        <ul id="url-list" class="urls"></ul>
+      </section>
+
+      <section id="clients-section" aria-labelledby="clients-heading">
+        <h2 id="clients-heading">Forbindelser</h2>
+        <dl class="clients">
+          <dt>Discord-faner</dt><dd id="discord-count">0</dd>
+          <dt>Testkilder</dt><dd id="mock-count">0</dd>
+          <dt>Overlays</dt><dd id="overlay-count">0</dd>
+          <dt>Paneler</dt><dd id="panel-count">0</dd>
+        </dl>
+      </section>
+    </main>
+
+    <template id="participant-template">
+      <li class="participant" data-participant-id="" data-source="" data-kind="" data-approved="" data-online="">
+        <div class="participant__head">
+          <span class="participant__speaking" data-role="speaking" role="img" aria-label="Taler ikke"></span>
+          <strong class="participant__name" data-field="name"></strong>
+          <span class="participant__state" data-field="state"></span>
+        </div>
+        <p class="participant__meta"><span data-field="source"></span> · <span data-field="resolution"></span></p>
+        <div class="participant__controls">
+          <button type="button" class="button" data-action="toggle-approved"></button>
+          <select data-action="set-slot"><option value="">Ikke tildelt</option></select>
+        </div>
+      </li>
+    </template>
+
+    <template id="url-template">
+      <li class="url" data-overlay="">
+        <span class="url__label" data-field="label"></span>
+        <span class="url__clients" data-field="clients"></span>
+        <input class="url__value" data-field="url" type="text" readonly />
+        <button type="button" class="button" data-action="copy">Kopiér</button>
+      </li>
+    </template>
+
+    <script src="ws-client.js"></script>
+    <script src="rtc-sender.js"></script>
+    <script src="mock-source.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

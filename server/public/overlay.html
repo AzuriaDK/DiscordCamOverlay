@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>Discord Web Overlay</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <!-- data-mode, data-layout, data-labels, data-border, data-connection og data-panic sættes af overlay.js -->
+  <body data-mode="grid" data-layout="bottom-row" data-connection="offline">
+    <main id="stage" class="stage" aria-label="Deltagere"></main>
+
+    <template id="tile-template">
+      <figure class="tile is-empty" data-index="" data-slot="" data-participant-id="" data-source="" data-kind="">
+        <video class="tile__video" data-role="video" autoplay muted playsinline disablepictureinpicture></video>
+        <div class="tile__frame" data-role="frame" aria-hidden="true"></div>
+        <figcaption class="tile__label" data-role="label"><span data-field="name"></span></figcaption>
+      </figure>
+    </template>
+
+    <script src="ws-client.js"></script>
+    <script src="rtc-viewer.js"></script>
+    <script src="overlay.js"></script>
+  </body>
+</html>

@@ -1,0 +1,49 @@
+# Discord Web til OBS
+
+Viser deltagernes webcams fra et Discord Web-opkald som rene video-overlays i OBS Studio. Alt kører lokalt. Der bruges ingen bot, ingen token og ingen lyd.
+
+Kræver Node.js 18+, Chrome/Edge/Brave 116+ og OBS Studio 30+.
+
+## Kom i gang
+
+1. **Start serveren.** Windows: dobbeltklik på `start.bat`. macOS/Linux: kør `./start.sh`. Lad vinduet stå åbent.
+2. **Åbn panelet:** <http://127.0.0.1:3030/panel.html>. Det kan også ligge i OBS via *Docks → Custom Browser Docks*.
+3. **Importér scenerne i OBS:** *Scene Collection → Import* og vælg `obs/discord-web-overlay-scenes.json`. Skift derefter til samlingen `Discord Web Overlay`.
+4. **Test uden Discord:** Tryk **Start 4 testkameraer** i panelet, og godkend dem. De skal nu kunne ses i OBS.
+5. **Installér extensionen:** Åbn `chrome://extensions`, slå *Developer mode* til, tryk *Load unpacked*, og vælg mappen `extension`.
+6. **Gå live:** Genindlæs Discord-fanen, og gå ind i opkaldet. Åbn extensionens popup, og tryk **Start capture**. Godkend deltagerne i panelet, og giv dem eventuelt en fast slot.
+
+Fortæl deltagerne, at deres kamera vises i din stream eller optagelse, før du godkender dem.
+
+## Overlay-URL'er
+
+| URL | Viser |
+|---|---|
+| `/overlay.html?mode=grid` | Alle godkendte i det valgte layout |
+| `/overlay.html?mode=slots` | 6 faste pladser |
+| `/overlay.html?slot=1` til `?slot=6` | Én plads i fuld størrelse |
+
+Tilføj `&labels=0` eller `&border=0` for at skjule navneskilt eller taler-ramme på netop den kilde.
+
+## Fejlfinding
+
+| Problem | Prøv |
+|---|---|
+| Popup viser "Ingen Discord-fane fundet" | Genindlæs Discord-fanen. Det er nødvendigt, hver gang extensionen er installeret eller genindlæst. |
+| En deltager mangler | Se årsagen i popup'ens liste. Er listen tom, så åbn selve opkaldsvisningen i Discord. |
+| Godkendt, men intet billede | Tillad OBS og browseren i firewallen, og slå VPN fra. Computeren skal være på et netværk (Wi-Fi eller kabel). |
+| Testkameraer fra browseren ses ikke i OBS | Åbn panelet som dock i OBS, og start testkameraerne derfra. |
+| Port 3030 er optaget | Luk det andet servervindue, eller ret `port` i `server/config.json`. |
+
+Tjek af projektet: `cd server && npm run check`.
+
+## Flyt Discord Web til en separat PC
+
+Eksemplet lader serveren og OBS blive på streaming-PC'en med IP `192.168.1.50`.
+
+1. **Ret `host`** til `"192.168.1.50"` i `server/config.json`, og genstart serveren. Den svarer derefter ikke længere på `127.0.0.1`.
+2. **Opdatér OBS-filen:** Kør `npm run obs` i `server`, og importér scenerne igen. Alternativt kan du rette URL'en i hver browser source.
+3. **På Discord-PC'en:** Installér extensionen, skriv `http://192.168.1.50:3030` som Server-URL i popup'en, og accepter Chromes tilladelse.
+4. **Firewall på streaming-PC'en:** Tillad Node.js på TCP-port 3030 og OBS på UDP, begge kun på private netværk.
+
+Serveren har ingen adgangskode og bruger ukrypteret HTTP til signalering. Alle på netværket kan åbne panelet, så brug kun et netværk, du stoler på.

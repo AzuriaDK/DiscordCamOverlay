@@ -1,0 +1,207 @@
+'use strict';
+
+/** Panelets DOM-logik. Alt udseende ligger i panel.css og styres af klasser/data-*. */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const field = (root, name) => root.querySelector(`[data-field="${name}"]`);
+  const action = (root, name) => root.querySelector(`[data-action="${name}"]`);
+
+  const OVERLAYS = [
+    { id: 'grid', label: 'Samlet', query: 'mode=grid' },
+    { id: 'slots', label: 'Faste pladser', query: 'mode=slots' },
+    ...[1, 2, 3, 4].map((n) => ({ id: `slot-${n}`, label: `Slot ${n}`, query: `slot=${n}` }))
+  ];
+
+  const rows = new Map(); // participantId -> element
+  const urlRows = new Map(); // overlay-id -> element
+  let state = null;
+
+  /** Skriv kun ved ændring, så åbne dropdowns og markeringer ikke forstyrres. */
+  function setText(el, value) {
+    if (el.textContent !== value) el.textContent = value;
+  }
+
+  // --- Deltagere --------------------------------------------------------------
+
+  function createRow(p) {
+    const row = $('participant-template').content.firstElementChild.cloneNode(true);
+    const select = action(row, 'set-slot');
+    for (let slot = 1; slot <= state.slotCount; slot++) {
+      select.add(new Option(`Slot ${slot}`, slot));
+    }
+    row.dataset.participantId = p.id;
+    action(row, 'toggle-approved').addEventListener('click', () => {
+      const now = state.participants.find((x) => x.id === p.id);
+      if (now) socket.send({ type: 'set-approved', id: p.id, approved: !now.approved });
+    });
+    select.addEventListener('change', () => {
+      socket.send({ type: 'set-slot', id: p.id, slot: Number(select.value) || null });
+    });
+    return row;
+  }
+
+  function describeState(p) {
+    if (!p.online) return 'Afbrudt';
+    if (!p.approved) return 'Skjult';
+    return state.settings.panic ? 'Skjult (panik)' : 'Vises';
+  }
+
+  function updateRow(row, p) {
+    Object.assign(row.dataset, {
+      source: p.source,
+      kind: p.kind,
+      approved: p.approved ? '1' : '0',
+      online: p.online ? '1' : '0'
+    });
+    row.classList.toggle('is-speaking', p.speaking);
+    row
+      .querySelector('[data-role="speaking"]')
+      .setAttribute('aria-label', p.speaking ? 'Taler' : 'Taler ikke');
+    setText(field(row, 'name'), p.name);
+    setText(field(row, 'state'), describeState(p));
+    setText(
+      field(row, 'source'),
+      `${p.source === 'mock' ? 'Mock' : 'Discord'}${p.kind === 'screen' ? ' (skærm)' : ''}`
+    );
+    setText(field(row, 'resolution'), p.width ? `${p.width}×${p.height}` : 'ukendt opløsning');
+
+    const button = action(row, 'toggle-approved');
+    setText(button, p.approved ? 'Skjul' : 'Godkend');
+    button.setAttribute('aria-label', `${p.approved ? 'Skjul' : 'Godkend'} ${p.name}`);
+    const select = action(row, 'set-slot');
+    select.setAttribute('aria-label', `Fast slot til ${p.name}`);
+    if (document.activeElement !== select || select.dataset.confirmed !== String(p.slot)) {
+      select.value = p.slot || '';
+    }
+    select.dataset.confirmed = String(p.slot);
+  }
+
+  function renderParticipants() {
+    const ids = new Set(state.participants.map((p) => p.id));
+    for (const [id, row] of rows) {
+      if (ids.has(id)) continue;
+      row.remove();
+      rows.delete(id);
+    }
+    for (const p of state.participants) {
+      if (!rows.has(p.id)) {
+        rows.set(p.id, createRow(p));
+        $('participant-list').append(rows.get(p.id));
+      }
+      updateRow(rows.get(p.id), p);
+    }
+    $('participants-empty').hidden = state.participants.length > 0;
+    setText($('participant-count'), String(state.participants.length));
+  }
+
+  // --- Indstillinger ------------------------------------------------------------
+
+  function renderSettings() {
+    const { settings } = state;
+    document.body.dataset.panic = settings.panic ? '1' : '0';
+    $('panic-notice').hidden = !settings.panic;
+    $('panic-button').setAttribute('aria-pressed', String(settings.panic));
+    setText($('panic-button'), settings.panic ? 'Ophæv panik og vis igen' : 'PANIK: Skjul alle');
+    if (document.activeElement !== $('layout-select')) $('layout-select').value = settings.layout;
+    for (const input of document.querySelectorAll('[data-setting]')) {
+      input.checked = settings[input.dataset.setting];
+    }
+  }
+
+  // --- URL'er og klienter ---------------------------------------------------------
+
+  /** navigator.clipboard findes kun på https/127.0.0.1 – ikke på en LAN-IP eller i alle docks. */
+  async function copy(input) {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      return true;
+    } catch {
+      input.focus();
+      input.select();
+      return document.execCommand('copy');
+    }
+  }
+
+  function createUrlRows() {
+    for (const overlay of OVERLAYS) {
+      const row = $('url-template').content.firstElementChild.cloneNode(true);
+      const input = field(row, 'url');
+      const button = action(row, 'copy');
+      row.dataset.overlay = overlay.id;
+      setText(field(row, 'label'), overlay.label);
+      input.value = `${location.origin}/overlay.html?${overlay.query}`;
+      input.setAttribute('aria-label', `URL til ${overlay.label}`);
+      button.setAttribute('aria-label', `Kopiér URL til ${overlay.label}`);
+      let timer = null;
+      button.addEventListener('click', async () => {
+        const ok = await copy(input);
+        setText(button, ok ? 'Kopieret' : 'Tryk Ctrl+C');
+        clearTimeout(timer);
+        timer = setTimeout(() => setText(button, 'Kopiér'), 1500);
+      });
+      urlRows.set(overlay.id, row);
+      $('url-list').append(row);
+    }
+  }
+
+  function renderClients() {
+    const { overlays, panels, senders } = state.clients;
+    const online = (source) => senders.filter((s) => s.online && s.source === source).length;
+    setText($('discord-count'), String(online('discord')));
+    setText($('mock-count'), String(online('mock')));
+    setText($('overlay-count'), String(overlays.length));
+    setText($('panel-count'), String(panels));
+    for (const [id, row] of urlRows) {
+      const count = overlays.filter(
+        (o) => (o.mode === 'slot' ? `slot-${o.slot}` : o.mode) === id
+      ).length;
+      row.dataset.clients = count;
+      setText(field(row, 'clients'), count ? `${count} åben` : 'ikke åben');
+    }
+  }
+
+  // --- Forbindelse ----------------------------------------------------------------
+
+  const socket = new DWO.WsClient({
+    url: DWO.serverWsUrl(),
+    hello: { role: 'panel' },
+    onStatus(online) {
+      document.body.dataset.connection = online ? 'online' : 'offline';
+      $('server-status').dataset.state = online ? 'online' : 'offline';
+      setText($('server-status'), online ? 'Forbundet' : 'Afbrudt');
+      $('panic-button').disabled = !online;
+    },
+    onMessage(msg) {
+      if (msg.type !== 'state') return;
+      state = msg;
+      renderSettings();
+      renderParticipants();
+      renderClients();
+    }
+  });
+
+  const mock = new DWO.MockSource({
+    url: DWO.serverWsUrl(),
+    onChange(active) {
+      $('mock-button').setAttribute('aria-pressed', String(active));
+      setText($('mock-button'), active ? 'Stop testkameraer' : 'Start 4 testkameraer');
+    }
+  });
+
+  createUrlRows();
+  $('panic-button').disabled = true;
+  $('panic-button').addEventListener('click', () => {
+    socket.send({ type: 'panic', active: !(state && state.settings.panic) });
+  });
+  $('forget-button').addEventListener('click', () => socket.send({ type: 'forget-offline' }));
+  $('mock-button').addEventListener('click', () => (mock.active ? mock.stop() : mock.start()));
+  $('layout-select').addEventListener('change', (event) => {
+    socket.send({ type: 'set-setting', name: 'layout', value: event.target.value });
+  });
+  for (const input of document.querySelectorAll('[data-setting]')) {
+    input.addEventListener('change', () => {
+      socket.send({ type: 'set-setting', name: input.dataset.setting, value: input.checked });
+    });
+  }
+  addEventListener('pagehide', () => mock.stop());
+})();

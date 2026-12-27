@@ -1,0 +1,533 @@
+'use strict';
+
+/**
+ * Lokal server: statisk hosting, deltagerregister og WebRTC-signalering.
+ *
+ * Selve videoen passerer ALDRIG serveren – den går direkte fra afsender
+ * (extension/mock) til overlay via WebRTC. Serveren afgør kun, hvem der må
+ * forbindes med hvem. Protokollen er beskrevet i PROJECT.md.
+ */
+
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const { WebSocketServer, WebSocket } = require('ws');
+const { load, validSlot, LAYOUTS, SLOT_COUNT } = require('./lib/config');
+
+const SENDER_GRACE_MS = 5000; // Service workeren må genstarte uden at billedet ryger.
+const HEARTBEAT_MS = 15000;
+const MAX_PARTICIPANTS_PER_SENDER = 32;
+const SETTING_TYPES = {
+  layout: (v) => LAYOUTS.includes(v),
+  autoApprove: (v) => typeof v === 'boolean',
+  showLabels: (v) => typeof v === 'boolean',
+  showSpeakerFrame: (v) => typeof v === 'boolean'
+};
+
+const config = load();
+const { host, port, settings } = config.data;
+const publicHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
+const urlHost = publicHost.includes(':') ? `[${publicHost}]` : publicHost;
+const baseUrl = `http://${urlHost}:${port}`;
+
+// ---------------------------------------------------------------------------
+// Adgangskontrol
+//
+// En WebSocket på 127.0.0.1 kan nås fra ENHVER hjemmeside, brugeren besøger.
+// Uden Origin-/Host-tjek kunne en fremmed side abonnere på deltagernes video.
+// ---------------------------------------------------------------------------
+
+function allowedHostnames() {
+  const names = new Set(['127.0.0.1', 'localhost', publicHost]);
+  if (host !== publicHost) {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const net of list || []) names.add(net.address);
+    }
+  }
+  return names;
+}
+
+function isAllowedHost(hostHeader) {
+  try {
+    const url = new URL(`http://${hostHeader}`);
+    return allowedHostnames().has(url.hostname.replace(/^\[|\]$/g, ''));
+  } catch {
+    return false;
+  }
+}
+
+/** Returnerer 'page', 'extension' eller null (afvist). */
+function classifyOrigin(req) {
+  if (!isAllowedHost(req.headers.host)) return null;
+  const origin = req.headers.origin;
+  if (!origin) return 'page'; // Ikke en browser (fx testscript på samme maskine).
+  if (origin.startsWith('chrome-extension://')) return 'extension';
+  return origin === `http://${req.headers.host}` ? 'page' : null;
+}
+
+// ---------------------------------------------------------------------------
+// Tilstand
+// ---------------------------------------------------------------------------
+
+/** clientId -> { id, ws, role, origin, connectedAt, ... } */
+const clients = new Map();
+/** senderId -> { id, source, client|null, participantIds:Set, graceTimer } */
+const senders = new Map();
+/** participantId -> { id, key, senderId, source, kind, name, hasName, width, height, speaking } */
+const participants = new Map();
+/** Godkendelse og slot pr. nøgle for alt, der IKKE skal gemmes på disk (mock/uden navn). */
+const volatileRecords = new Map();
+/** `${overlayId}|${participantId}` -> epoch; hæves når et overlay beder om en frisk forbindelse. */
+const epochs = new Map();
+
+const newId = (prefix) => `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
+const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const size = (v) => (Number.isFinite(v) && v > 0 ? Math.min(Math.round(v), 16384) : 0);
+const pairKey = (overlayId, participantId) => `${overlayId}|${participantId}`;
+
+function send(client, message) {
+  if (client && client.ws.readyState === WebSocket.OPEN) client.ws.send(JSON.stringify(message));
+}
+
+function sendIfChanged(client, slotName, message) {
+  const json = JSON.stringify(message);
+  if (client.sent[slotName] === json) return;
+  client.sent[slotName] = json;
+  if (client.ws.readyState === WebSocket.OPEN) client.ws.send(json);
+}
+
+const byRole = (role) => [...clients.values()].filter((c) => c.role === role);
+
+// --- Deltagerposter ---------------------------------------------------------
+
+const isPersistent = (p) => p.source === 'discord' && p.hasName;
+
+/** Object.hasOwn, så et deltagernavn aldrig kan ramme prototype-egenskaber. */
+function findRecord(key) {
+  if (volatileRecords.has(key)) return volatileRecords.get(key);
+  return Object.hasOwn(config.data.participants, key) ? config.data.participants[key] : undefined;
+}
+
+const recordOf = (p) => findRecord(p.key);
+
+function allRecords() {
+  return [...volatileRecords.values(), ...Object.values(config.data.participants)];
+}
+
+function keyFor(p) {
+  const base = p.hasName
+    ? `${p.source}:${p.kind}:${p.name.toLowerCase()}`
+    : `${p.source}:id:${p.id}`;
+  // To samtidige deltagere med samme navn må ikke dele godkendelse.
+  let key = base;
+  for (let n = 2; [...participants.values()].some((o) => o.id !== p.id && o.key === key); n++) {
+    key = `${base}#${n}`;
+  }
+  return key;
+}
+
+function ensureRecord(p, previous, suggestedSlot) {
+  if (findRecord(p.key)) return;
+  const record = previous
+    ? { ...previous, name: p.name }
+    : { name: p.name, approved: settings.autoApprove, slot: null };
+  const wanted = validSlot(suggestedSlot);
+  if (!previous && wanted && !allRecords().some((r) => r.slot === wanted)) record.slot = wanted;
+  if (isPersistent(p)) {
+    config.data.participants[p.key] = record;
+    config.save();
+  } else {
+    volatileRecords.set(p.key, record);
+  }
+}
+
+function removeParticipant(id) {
+  const p = participants.get(id);
+  if (!p) return;
+  participants.delete(id);
+  if (!p.hasName) volatileRecords.delete(p.key);
+  for (const key of epochs.keys()) if (key.endsWith(`|${id}`)) epochs.delete(key);
+}
+
+function removeSender(sender) {
+  clearTimeout(sender.graceTimer);
+  for (const id of sender.participantIds) removeParticipant(id);
+  senders.delete(sender.id);
+}
+
+/** Fuldt snapshot fra en afsender; idempotent, så en genforbindelse bare sender det igen. */
+function applySnapshot(sender, list) {
+  const items = list.slice(0, MAX_PARTICIPANTS_PER_SENDER);
+  const incoming = new Set(items.map((item) => text(item && item.id, 120)));
+  // Fjern forsvundne først, så en person der tænder kameraet igen (nyt track, samme
+  // navn) får sin gamle nøgle og dermed sin slot tilbage i stedet for "navn#2".
+  for (const id of sender.participantIds) if (!incoming.has(id)) removeParticipant(id);
+
+  const seen = new Set();
+  for (const item of items) {
+    const id = text(item && item.id, 120);
+    if (!id || seen.has(id)) continue;
+    const existing = participants.get(id);
+    if (existing && existing.senderId !== sender.id) continue;
+    seen.add(id);
+
+    const name = text(item.name, 64);
+    const p = existing || { id, senderId: sender.id, source: sender.source };
+    const kind = item.kind === 'screen' ? 'screen' : 'camera';
+    const hasName = item.hasName === true && name !== '';
+    const identityChanged =
+      !existing || p.kind !== kind || p.hasName !== hasName || (hasName && p.name !== name);
+    const previous = existing ? recordOf(p) : null;
+    const previousKey = p.key;
+    const wasNamed = p.hasName;
+
+    Object.assign(p, {
+      kind,
+      hasName,
+      name: name || 'Ukendt deltager',
+      width: size(item.width),
+      height: size(item.height),
+      speaking: item.speaking === true
+    });
+
+    if (identityChanged) {
+      // Kun "uden navn -> navn fundet" arver godkendelsen. Skifter et kendt navn,
+      // kan det være en anden person, og så skal vedkommende godkendes på ny.
+      const inherit = existing && !wasNamed && hasName ? previous : null;
+      if (existing && !wasNamed) volatileRecords.delete(previousKey);
+      p.key = keyFor(p);
+      participants.set(id, p);
+      ensureRecord(p, inherit, item.suggestedSlot);
+    }
+  }
+  sender.participantIds = seen;
+}
+
+// --- Synlighed --------------------------------------------------------------
+
+/** Den ENESTE funktion, der afgør, hvad et overlay må se. */
+function visibleFor(overlay) {
+  if (settings.panic) return [];
+  const approved = [...participants.values()].filter((p) => recordOf(p)?.approved);
+  if (overlay.mode === 'slot') return approved.filter((p) => recordOf(p).slot === overlay.slot);
+  if (overlay.mode === 'slots') return approved.filter((p) => recordOf(p).slot);
+  // Grid: faste slots først, resten i den rækkefølge de kom til (Array.sort er stabil).
+  return approved.sort((a, b) => (recordOf(a).slot || 99) - (recordOf(b).slot || 99));
+}
+
+function sync() {
+  const overlays = byRole('overlay');
+  const subscriptions = new Map(); // senderId -> []
+
+  for (const overlay of overlays) {
+    const visible = visibleFor(overlay);
+    overlay.visibleIds = new Set(visible.map((p) => p.id));
+    sendIfChanged(overlay, 'state', {
+      type: 'state',
+      settings: {
+        layout: settings.layout,
+        showLabels: settings.showLabels,
+        showSpeakerFrame: settings.showSpeakerFrame,
+        panic: settings.panic
+      },
+      participants: visible.map((p) => ({
+        id: p.id,
+        name: p.name,
+        source: p.source,
+        kind: p.kind,
+        slot: recordOf(p).slot,
+        speaking: p.speaking,
+        epoch: epochs.get(pairKey(overlay.id, p.id)) || 1
+      }))
+    });
+    for (const p of visible) {
+      if (!subscriptions.has(p.senderId)) subscriptions.set(p.senderId, []);
+      subscriptions.get(p.senderId).push({
+        overlayId: overlay.id,
+        participantId: p.id,
+        epoch: epochs.get(pairKey(overlay.id, p.id)) || 1
+      });
+    }
+  }
+
+  for (const sender of senders.values()) {
+    if (sender.client) {
+      sendIfChanged(sender.client, 'subscriptions', {
+        type: 'subscriptions',
+        items: subscriptions.get(sender.id) || []
+      });
+    }
+  }
+
+  const panelState = { type: 'state', ...describe() };
+  for (const panel of byRole('panel')) sendIfChanged(panel, 'state', panelState);
+}
+
+function describe() {
+  return {
+    settings: { ...settings },
+    layouts: LAYOUTS,
+    slotCount: SLOT_COUNT,
+    participants: [...participants.values()].map((p) => ({
+      id: p.id,
+      name: p.name,
+      hasName: p.hasName,
+      source: p.source,
+      kind: p.kind,
+      width: p.width,
+      height: p.height,
+      speaking: p.speaking,
+      approved: recordOf(p).approved,
+      slot: recordOf(p).slot,
+      online: Boolean(senders.get(p.senderId)?.client)
+    })),
+    clients: {
+      overlays: byRole('overlay').map((c) => ({ id: c.id, mode: c.mode, slot: c.slot })),
+      panels: byRole('panel').length,
+      senders: [...senders.values()].map((s) => ({
+        id: s.id,
+        source: s.source,
+        online: Boolean(s.client)
+      }))
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Beskeder
+// ---------------------------------------------------------------------------
+
+function handleHello(client, msg) {
+  if (client.role) return;
+
+  if (msg.role === 'sender') {
+    const senderId = text(msg.senderId, 80) || newId('sender');
+    const source = client.origin === 'extension' ? 'discord' : 'mock';
+    let sender = senders.get(senderId);
+    if (sender && sender.source !== source) return client.ws.close(1008, 'senderId i brug');
+    if (sender) {
+      clearTimeout(sender.graceTimer);
+      const old = sender.client;
+      sender.client = client;
+      if (old) old.ws.close(4000, 'Erstattet af ny forbindelse');
+    } else {
+      sender = { id: senderId, source, client, participantIds: new Set(), graceTimer: null };
+      senders.set(senderId, sender);
+    }
+    client.sender = sender;
+  } else if (client.origin === 'extension' && msg.role !== 'probe') {
+    return client.ws.close(1008, 'Rolle ikke tilladt');
+  } else if (msg.role === 'overlay') {
+    const slot = validSlot(msg.slot);
+    client.mode = msg.mode === 'slot' && slot ? 'slot' : msg.mode === 'slots' ? 'slots' : 'grid';
+    client.slot = client.mode === 'slot' ? slot : null;
+    client.visibleIds = new Set();
+  } else if (msg.role !== 'panel' && msg.role !== 'probe') {
+    return client.ws.close(1008, 'Ukendt rolle');
+  }
+
+  client.role = msg.role;
+  send(client, { type: 'welcome', clientId: client.id, baseUrl });
+  sync();
+}
+
+function relaySignal(client, msg) {
+  const p = participants.get(msg.participantId);
+  if (!p) return;
+  const sender = senders.get(p.senderId);
+  const overlay = client.role === 'overlay' ? client : clients.get(msg.overlayId);
+  if (!sender || !overlay || overlay.role !== 'overlay') return;
+  if (!overlay.visibleIds.has(p.id)) return; // Ikke godkendt til dette overlay.
+  if (client.role === 'sender' && client.sender !== sender) return;
+  if (msg.epoch !== (epochs.get(pairKey(overlay.id, p.id)) || 1)) return; // Forældet forsøg.
+
+  const out = {
+    type: msg.type,
+    overlayId: overlay.id,
+    participantId: p.id,
+    epoch: msg.epoch
+  };
+  if (msg.type === 'ice-candidate') out.candidate = msg.candidate;
+  else if (typeof msg.sdp === 'string') out.sdp = msg.sdp;
+  else return;
+  send(client.role === 'overlay' ? sender.client : overlay, out);
+}
+
+const panelActions = {
+  'set-approved'(msg) {
+    const p = participants.get(msg.id);
+    if (!p) return;
+    recordOf(p).approved = msg.approved === true;
+  },
+  'set-slot'(msg) {
+    const p = participants.get(msg.id);
+    if (!p) return;
+    const slot = validSlot(msg.slot);
+    // En slot har højst én ejer; den tidligere ejer bliver "Ikke tildelt".
+    if (slot) for (const r of allRecords()) if (r.slot === slot) r.slot = null;
+    recordOf(p).slot = slot;
+  },
+  'set-setting'(msg) {
+    if (!Object.hasOwn(SETTING_TYPES, msg.name) || !SETTING_TYPES[msg.name](msg.value)) return;
+    settings[msg.name] = msg.value;
+  },
+  panic(msg) {
+    settings.panic = msg.active === true;
+    console.log(`[panel] PANIK ${settings.panic ? 'aktiveret – alt er skjult' : 'ophævet'}`);
+  },
+  'forget-offline'() {
+    const live = new Set([...participants.values()].map((p) => p.key));
+    for (const key of Object.keys(config.data.participants)) {
+      if (!live.has(key)) delete config.data.participants[key];
+    }
+    for (const key of volatileRecords.keys()) if (!live.has(key)) volatileRecords.delete(key);
+  }
+};
+
+function handleMessage(client, msg) {
+  if (msg.type === 'ping') return send(client, { type: 'pong' });
+  if (msg.type === 'hello') return handleHello(client, msg);
+  if (!client.role) return;
+
+  if (client.role === 'sender') {
+    if (client.sender.client !== client) return;
+    if (msg.type === 'participants' && Array.isArray(msg.participants)) {
+      applySnapshot(client.sender, msg.participants);
+      return sync();
+    }
+    if (msg.type === 'bye') {
+      removeSender(client.sender);
+      client.sender = null;
+      client.ws.close(1000);
+      return sync();
+    }
+    if (msg.type === 'offer' || msg.type === 'ice-candidate') return relaySignal(client, msg);
+  }
+
+  if (client.role === 'overlay') {
+    if (msg.type === 'answer' || msg.type === 'ice-candidate') return relaySignal(client, msg);
+    if (msg.type === 'request-stream' && client.visibleIds.has(msg.participantId)) {
+      const key = pairKey(client.id, msg.participantId);
+      const current = epochs.get(key) || 1;
+      if (msg.epoch === current) epochs.set(key, current + 1);
+      return sync();
+    }
+  }
+
+  if (client.role === 'panel' && Object.hasOwn(panelActions, msg.type)) {
+    panelActions[msg.type](msg);
+    config.save();
+    sync();
+  }
+}
+
+function handleClose(client) {
+  clients.delete(client.id);
+  for (const key of epochs.keys()) if (key.startsWith(`${client.id}|`)) epochs.delete(key);
+  const sender = client.sender;
+  if (sender && sender.client === client) {
+    sender.client = null;
+    sender.graceTimer = setTimeout(() => {
+      removeSender(sender);
+      sync();
+    }, SENDER_GRACE_MS);
+  }
+  sync();
+}
+
+// ---------------------------------------------------------------------------
+// HTTP + WebSocket
+// ---------------------------------------------------------------------------
+
+const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  if (!isAllowedHost(req.headers.host)) return res.status(403).type('text').send('Ukendt host');
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Content-Security-Policy', "frame-ancestors 'self'");
+  next();
+});
+app.get('/', (req, res) => res.redirect('/panel.html'));
+app.get('/api/status', (req, res) => res.json({ ok: true, baseUrl, ...describe() }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+
+server.on('upgrade', (req, socket, head) => {
+  const origin = classifyOrigin(req);
+  if (!origin) {
+    console.warn(`[ws] Afviste forbindelse fra origin ${req.headers.origin || '(ingen)'}`);
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const client = { id: newId('c'), ws, origin, role: null, sent: {}, alive: true };
+    clients.set(client.id, client);
+    ws.on('pong', () => (client.alive = true));
+    ws.on('error', (err) => console.warn(`[ws] ${client.id}: ${err.message}`));
+    ws.on('close', () => handleClose(client));
+    ws.on('message', (data) => {
+      client.alive = true;
+      let msg;
+      try {
+        msg = JSON.parse(data);
+      } catch {
+        return;
+      }
+      if (msg && typeof msg === 'object') handleMessage(client, msg);
+    });
+  });
+});
+
+const heartbeat = setInterval(() => {
+  for (const client of clients.values()) {
+    if (!client.alive) {
+      client.ws.terminate();
+      continue;
+    }
+    client.alive = false;
+    client.ws.ping();
+  }
+}, HEARTBEAT_MS);
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`FEJL: Port ${port} er allerede i brug. Kører serveren i et andet vindue?`);
+  } else if (err.code === 'EADDRNOTAVAIL') {
+    console.error(`FEJL: ${host} er ikke en adresse på denne maskine. Ret "host" i ${config.file}`);
+  } else {
+    console.error(err);
+  }
+  process.exit(1);
+});
+
+server.listen(port, host, () => {
+  console.log('Discord Web -> OBS overlay kører');
+  console.log(`  Panel:   ${baseUrl}/panel.html`);
+  console.log(`  Overlay: ${baseUrl}/overlay.html?mode=grid`);
+  console.log(`  Config:  ${config.file}`);
+  if (host !== '127.0.0.1') {
+    console.log('  OBS! Serveren kan nås fra netværket og har ingen adgangskode.');
+  }
+});
+
+let closing = false;
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  console.log('Lukker ned ...');
+  clearInterval(heartbeat);
+  config.flush();
+  for (const s of senders.values()) clearTimeout(s.graceTimer);
+  for (const c of clients.values()) c.ws.close(1001, 'Serveren lukker');
+  server.close(() => process.exit(0));
+  server.closeIdleConnections();
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+process.on('SIGHUP', shutdown);
