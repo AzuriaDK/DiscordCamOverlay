@@ -15,6 +15,8 @@
 const DEFAULT_SERVER_URL = 'http://127.0.0.1:3030';
 const PING_MS = 20000; // Under service workerens tomgangsgrænse på 30 sekunder.
 const MAX_RETRY_MS = 5000;
+const DISCORD_URL = 'https://discord.com/*';
+const CONTENT_FILES = ['rtc-sender.js', 'content.js'];
 
 const links = new Map(); // content-port -> Link
 const popups = new Set();
@@ -124,12 +126,29 @@ function acceptPopup(port) {
   });
   if (!probe) restartProbe();
   ready.then(publishStatus);
+  setTimeout(attachOpenTabs, 1500); // Giv eksisterende faner tid til selv at forbinde.
 }
 
 // --- Discord-faner --------------------------------------------------------------
 
+/**
+ * Chrome indsætter kun content scripts i sider, der indlæses EFTER extensionen.
+ * Her kobles allerede åbne faner på, så et igangværende opkald ikke skal genindlæses.
+ */
+async function attachOpenTabs() {
+  const linked = new Set([...links.values()].map((link) => link.tabId));
+  for (const tab of await chrome.tabs.query({ url: DISCORD_URL })) {
+    if (linked.has(tab.id) || tab.discarded) continue;
+    chrome.scripting
+      .executeScript({ target: { tabId: tab.id }, files: CONTENT_FILES })
+      .catch((err) => console.warn('[overlay] Kunne ikke koble på Discord-fanen:', err.message));
+  }
+}
+
+chrome.runtime.onInstalled.addListener(attachOpenTabs);
+
 function acceptContent(port) {
-  const link = { socket: null, senderId: null, debug: [] };
+  const link = { tabId: port.sender?.tab?.id, socket: null, senderId: null, debug: [] };
   links.set(port, link);
 
   const stop = () => {

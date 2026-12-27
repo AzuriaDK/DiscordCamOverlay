@@ -118,7 +118,7 @@ function allRecords() {
 
 function keyFor(p) {
   const base = p.hasName
-    ? `${p.source}:${p.kind}:${p.name.toLowerCase()}`
+    ? `${p.source}:${p.kind}:${p.who.toLowerCase()}`
     : `${p.source}:id:${p.id}`;
   // To samtidige deltagere med samme navn må ikke dele godkendelse.
   let key = base;
@@ -126,6 +126,19 @@ function keyFor(p) {
     key = `${base}#${n}`;
   }
   return key;
+}
+
+/**
+ * Samme person fra en afsender, der netop er forsvundet (fx genindlæst extension):
+ * den gamle post viger, så personen beholder sin godkendelse i stedet for at blive "navn#2".
+ */
+function dropDisconnectedTwin(p) {
+  if (!p.hasName) return;
+  for (const o of [...participants.values()]) {
+    const same = o.id !== p.id && o.hasName && o.source === p.source && o.kind === p.kind &&
+      o.who.toLowerCase() === p.who.toLowerCase();
+    if (same && !senders.get(o.senderId)?.client) removeParticipant(o.id);
+  }
 }
 
 function ensureRecord(p, previous, suggestedSlot) {
@@ -177,8 +190,10 @@ function applySnapshot(sender, list) {
     const p = existing || { id, senderId: sender.id, source: sender.source };
     const kind = item.kind === 'screen' ? 'screen' : 'camera';
     const hasName = item.hasName === true && name !== '';
+    // Fast identitet (brugernavn), hvis afsenderen kender den; ellers visningsnavnet.
+    const who = text(item.identity, 64) || name;
     const identityChanged =
-      !existing || p.kind !== kind || p.hasName !== hasName || (hasName && p.name !== name);
+      !existing || p.kind !== kind || p.hasName !== hasName || (hasName && p.who !== who);
     const previous = existing ? recordOf(p) : null;
     const previousKey = p.key;
     const wasNamed = p.hasName;
@@ -186,6 +201,7 @@ function applySnapshot(sender, list) {
     Object.assign(p, {
       kind,
       hasName,
+      who,
       name: name || 'Ukendt deltager',
       width: size(item.width),
       height: size(item.height),
@@ -197,9 +213,15 @@ function applySnapshot(sender, list) {
       // kan det være en anden person, og så skal vedkommende godkendes på ny.
       const inherit = existing && !wasNamed && hasName ? previous : null;
       if (existing && !wasNamed) volatileRecords.delete(previousKey);
+      dropDisconnectedTwin(p);
       p.key = keyFor(p);
       participants.set(id, p);
       ensureRecord(p, inherit, item.suggestedSlot);
+    }
+    const record = recordOf(p);
+    if (record.name !== p.name) {
+      record.name = p.name;
+      if (isPersistent(p)) config.save();
     }
   }
   sender.participantIds = seen;

@@ -120,6 +120,13 @@ async function main() {
     assert.equal(panel.state.participants.find((p) => p.id === 'c').approved, false);
     console.log('  ok    slot følger navnet, og navneskift/dubletter kræver ny godkendelse');
 
+    announce({ ...person('a2', 'Anna'), identity: 'anna' }, person('b', 'Bo'));
+    announce({ ...person('a2', 'Anna Ny'), identity: 'anna' }, person('b', 'Bo'));
+    await until('nyt visningsnavn', () => slot2.state.participants[0]?.name === 'Anna Ny');
+    announce(person('a2', 'Anna'), person('b', 'Bo'));
+    await until('gammelt visningsnavn', () => slot2.state.participants[0]?.name === 'Anna');
+    console.log('  ok    nyt visningsnavn beholder godkendelsen, når brugernavnet er det samme');
+
     panel.send({ type: 'panic', active: true });
     await until('panik', () => grid.state.settings.panic && !sender.subscriptions.length);
     assert.equal(grid.state.participants.length, 0);
@@ -127,7 +134,16 @@ async function main() {
     await until('panik ophævet', () => grid.state.participants.length === 1);
     console.log('  ok    PANIK stopper al video');
 
-    sender.send({ type: 'bye' });
+    sender.ws.terminate(); // Extensionen genindlæses: ingen "bye", og straks en ny afsender.
+    await until('afsender væk', () => panel.state.participants.every((p) => !p.online));
+    const again = connect({ role: 'sender', senderId: 's2' }, 'chrome-extension://test');
+    await until('ny afsender', () => again.subscriptions);
+    again.send({ type: 'participants', participants: [person('x', 'Anna')] });
+    await until('samme person igen', () => slot2.state.participants[0]?.id === 'x');
+    console.log('  ok    genindlæst extension beholder godkendelse og slot');
+
+    again.send({ type: 'bye' });
+    await wait(5200); // Den gamle afsenders frist udløber.
     await until('oprydning', () => panel.state.participants.length === 0);
     await wait(300);
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));

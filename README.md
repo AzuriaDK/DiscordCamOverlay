@@ -11,7 +11,7 @@ Kræver Node.js 18+, Chrome/Edge/Brave 116+ og OBS Studio 30+.
 3. **Importér scenerne i OBS:** *Scene Collection → Import* og vælg `obs/discord-web-overlay-scenes.json`. Skift derefter til samlingen `Discord Web Overlay`.
 4. **Test uden Discord:** Tryk **Start 4 testkameraer** i panelet, og godkend dem. De skal nu kunne ses i OBS.
 5. **Installér extensionen:** Åbn `chrome://extensions`, slå *Developer mode* til, tryk *Load unpacked*, og vælg mappen `extension`.
-6. **Gå live:** Genindlæs Discord-fanen, og gå ind i opkaldet. Åbn extensionens popup, og tryk **Start capture**. Godkend deltagerne i panelet, og giv dem eventuelt en fast slot.
+6. **Gå live:** Gå ind i opkaldet på discord.com. Åbn extensionens popup, og tryk **Start capture**. Godkend deltagerne i panelet, og giv dem eventuelt en fast slot.
 
 Fortæl deltagerne, at deres kamera vises i din stream eller optagelse, før du godkender dem.
 
@@ -29,7 +29,7 @@ Tilføj `&labels=0` eller `&border=0` for at skjule navneskilt eller taler-ramme
 
 | Problem | Prøv |
 |---|---|
-| Popup viser "Ingen Discord-fane fundet" | Genindlæs Discord-fanen. Det er nødvendigt, hver gang extensionen er installeret eller genindlæst. |
+| Popup viser "Ingen Discord-fane fundet" | Vent et par sekunder; åbne faner kobles på automatisk. Hjælper det ikke, så genindlæs Discord-fanen. |
 | En deltager mangler | Se årsagen i popup'ens liste. Er listen tom, så åbn selve opkaldsvisningen i Discord. |
 | Godkendt, men intet billede | Tillad OBS og browseren i firewallen, og slå VPN fra. Computeren skal være på et netværk (Wi-Fi eller kabel). |
 | Testkameraer fra browseren ses ikke i OBS | Åbn panelet som dock i OBS, og start testkameraerne derfra. |

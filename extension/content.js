@@ -10,6 +10,9 @@
  * at justere, når Discord ændrer sit design.
  */
 (() => {
+  // Extensionen kan være genindlæst, mens fanen er åben: afløs den gamle udgave.
+  DWO.stopContent?.();
+
   const SCAN_MS = 1000;
   const MUTATION_DEBOUNCE_MS = 250;
   const SPEAKING_MS = 200;
@@ -42,11 +45,15 @@
   const LIVE_BADGE = /^live$/i;
   /** Korte tekster på et videofelt, som ikke er navne. */
   const NOT_A_NAME =
-    /^(live|hd|sd|\d{3,4}p.*|\d+\s*fps|\d{1,2}(:\d{2})+|\d+|[^\p{L}\p{N}]+|you|dig|muted|unmuted|deafened|mute|deafen|video|camera|kamera|stream|call|opkald|options|more|settings|indstillinger|flere|loading.*|indlæser.*|watch stream|stop watching|se stream|fullscreen|fuld skærm|pop ?out)$/iu;
+    /^(live|hd|sd|\d{3,4}p.*|\d+\s*fps|\d{1,2}(:\d{2})+|\d+|[^\p{L}\p{N}]+|you|dig|muted|unmuted|deafened|mute|deafen|video|camera|kamera|stream|call|opkald|options|valgmuligheder|more|settings|indstillinger|flere|loading.*|indlæser.*|watch stream|stop watching|se stream|fullscreen|fuld skærm|pop ?out)$/iu;
   /** Tekst rundt om navnet i aria-labels, fx "Call tile, Navn". */
   const LABEL_PREFIX =
     /^(call tile|video tile|opkaldsfelt|videofelt|stream|video|camera|kamera|avatar|user|bruger)\s*[,:–-]\s*/i;
   const LABEL_SUFFIX = /\s*[,:–-]\s*(call tile|video tile|stream|video|camera|kamera|avatar)$/i;
+  /** Discords egne data-attributter på et videofelt (ikke hashede klassenavne). */
+  const TILE_SELECTOR = '[data-selenium-video-tile], [data-call-tile]';
+  const TILE_WORD = /^(call tile|opkaldsfelt|video tile|videofelt)$/i;
+  const STREAM_WORD = /^(live )?stream(ing)?$|^screen( ?share)?$|^skærm(deling)?$/i;
   const SPEAKING_LABEL = /^(is )?speaking$|\bis speaking\b|^taler$|\btaler nu\b/i;
 
   const normalize = (value) => (value || '').replace(/\s+/g, ' ').trim();
@@ -90,6 +97,13 @@
     return levels;
   }
 
+  /** Skjulte hjælpetekster som "Valgmuligheder" må ikke forveksles med et navn. */
+  function isScreenReaderOnly(el) {
+    if (el.id && document.querySelector(`[aria-describedby~="${CSS.escape(el.id)}"]`)) return true;
+    const box = el.getBoundingClientRect();
+    return box.width <= 2 || box.height <= 2;
+  }
+
   function tileTexts(root) {
     const texts = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -98,10 +112,57 @@
       const button = parent.closest('button, [role="button"], [role="tooltip"], style, script');
       // Selve feltet er ofte en role="button"; kun knapper INDE i feltet springes over.
       if (button && button !== root && root.contains(button)) continue;
+      if (isScreenReaderOnly(parent)) continue;
       const value = normalize(node.data);
       if (value) texts.push(value);
     }
     return texts;
+  }
+
+  /** Visningsnavn fra kanalens brugerliste, fundet via bruger-ID'et i avatarens adresse. */
+  const listedNames = new Map();
+  function listedName(userId) {
+    if (!/^\d+$/.test(userId || '')) return null;
+    if (!listedNames.has(userId)) {
+      for (const avatar of document.querySelectorAll(`[style*="/${userId}/"]`)) {
+        if (avatar.closest(TILE_SELECTOR)) continue;
+        for (let el = avatar.parentElement, depth = 0; el && depth < 3; el = el.parentElement, depth++) {
+          const labels = el.querySelectorAll('[role="button"][aria-label]');
+          if (labels.length > 1) break;
+          const name = labels.length && asName(labels[0].getAttribute('aria-label'));
+          if (name) {
+            listedNames.set(userId, name);
+            return name;
+          }
+        }
+      }
+    }
+    return listedNames.get(userId) || null;
+  }
+
+  /**
+   * Feltets label er fx "Opkaldsfelt, brugernavn". Brugernavnet er unikt og fast,
+   * så det bruges som identitet; visningsnavnet bruges kun til at vise.
+   */
+  function identifyTile(video) {
+    const tile = video.closest(TILE_SELECTOR);
+    if (!tile) return null;
+    for (const el of [tile, ...tile.querySelectorAll('[aria-label]')]) {
+      const parts = normalize(el.getAttribute('aria-label')).split(/\s*,\s*/);
+      if (!TILE_WORD.test(parts[0])) continue;
+      const rest = parts.slice(1).filter(Boolean);
+      const username = rest.findLast((part) => !STREAM_WORD.test(part));
+      if (!username) continue;
+      const listed = listedName(tile.dataset.seleniumVideoTile);
+      const shown = listed ? null : tileTexts(tile).map(asName).find(Boolean);
+      return {
+        identity: username,
+        name: listed || shown || username,
+        from: listed ? 'brugerliste' : shown ? 'tekst' : 'aria-label',
+        stream: rest.some((part) => STREAM_WORD.test(part))
+      };
+    }
+    return null;
   }
 
   function extractName(levels) {
@@ -132,11 +193,13 @@
 
   // --- Taler lige nu ----------------------------------------------------------
 
+  // Kan være null, hvis browseren blokerer canvas mod fingerprinting.
   const colorContext = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
   const greenCache = new Map();
 
   /** Lærredet oversætter alle CSS-farveformater (rgb, oklab, color-mix ...) til RGBA. */
   function isGreen(color) {
+    if (!colorContext) return false;
     if (!greenCache.has(color)) {
       if (greenCache.size > 500) greenCache.clear();
       colorContext.clearRect(0, 0, 1, 1);
@@ -175,6 +238,8 @@
       if (!el.isConnected) return false;
       if (SPEAKING_LABEL.test(el.getAttribute('aria-label') || '')) return true;
       if (/^(true|1|speaking)$/i.test(el.dataset.speaking || '')) return true;
+      // Discord tegner rammen med sin egen CSS-variabel, uanset tema og farve.
+      if (el.style.boxShadow.includes('--status-speaking')) return true;
       if (hasGreenRing(getComputedStyle(el))) return true;
       return ['::before', '::after'].some((pseudo) => {
         const style = getComputedStyle(el, pseudo);
@@ -189,7 +254,7 @@
 
   /** Vurderer ét <video>. `reason` er null, når videoen må sendes. */
   function inspect(video) {
-    const entry = { video, track: null, width: 0, height: 0, name: null, nameFrom: null, kind: 'camera', reason: null };
+    const entry = { video, track: null, width: 0, height: 0, who: null, name: null, nameFrom: null, kind: 'camera', reason: null };
     const stream = video.srcObject;
     const reject = (reason) => Object.assign(entry, { reason });
 
@@ -205,9 +270,12 @@
     entry.height = video.videoHeight || Math.round(rect.height);
 
     const levels = tileLevels(video);
-    const { name, from } = extractName(levels);
-    Object.assign(entry, { name, nameFrom: from });
-    entry.kind = isScreenShare(video, entry.track, levels) ? 'screen' : 'camera';
+    const tile = identifyTile(video);
+    const { name, from } = tile || extractName(levels);
+    // `who` afgør, om det er samme person; `name` er kun til visning.
+    Object.assign(entry, { who: tile ? tile.identity : name, name, nameFrom: from });
+    entry.kind =
+      (tile && tile.stream) || isScreenShare(video, entry.track, levels) ? 'screen' : 'camera';
     entry.candidates = ringCandidates(video, levels);
     // video.muted er med vilje ikke et kriterium: Discord afspiller lyd separat,
     // så også andres videoer kan være muted.
@@ -225,10 +293,12 @@
     const { track } = entry;
     const clone = track.clone();
     const source = {
-      id: `d-${track.id}-${++generation}`,
+      // Session med i ID'et: en genindlæst extension må ikke genbruge den gamles ID'er.
+      id: `d-${senderId.slice(8, 16)}-${track.id}-${++generation}`,
       track,
       clone,
       video: entry.video,
+      who: entry.who,
       name: entry.name,
       mismatchSince: 0,
       kind: entry.kind,
@@ -262,16 +332,17 @@
     // SAMME element kan navnet være forsvundet (skjult UI) eller fejllæst et øjeblik.
     const sameElement = entry.video === source.video;
     const mismatch =
-      source.name && entry.name !== source.name && (entry.name !== null || !sameElement);
+      source.who && entry.who !== source.who && (entry.who !== null || !sameElement);
     if (!mismatch) source.mismatchSince = 0;
     else source.mismatchSince ||= Date.now();
 
-    const newPerson = mismatch && entry.name && !sameElement;
+    const newPerson = mismatch && entry.who && !sameElement;
     if (newPerson || (mismatch && Date.now() - source.mismatchSince > RENAME_MS)) {
       removeSource(source);
       source = addSource(entry);
     }
-    if (!source.name) source.name = entry.name;
+    if (!source.who) source.who = entry.who;
+    if (entry.who && entry.who === source.who) source.name = entry.name;
     if (!mismatch) source.video = entry.video;
     source.kind = entry.kind;
     source.width = entry.width;
@@ -300,7 +371,7 @@
         if (seen.has(source.track.id)) continue;
         source.missingSince ||= now;
         const replaced = accepted.some(
-          (e) => e.name && e.name === source.name && e.kind === source.kind
+          (e) => e.who && e.who === source.who && e.kind === source.kind
         );
         const gone = rejected.has(source.track.id) || source.track.readyState !== 'live';
         if (gone || replaced || now - source.missingSince > MISSING_GRACE_MS) removeSource(source);
@@ -354,11 +425,12 @@
     if (!started) return;
     const now = Date.now();
     const participants = [...sources.values()]
-      .filter((s) => s.name || now - s.addedAt > NAME_WAIT_MS)
+      .filter((s) => s.who || now - s.addedAt > NAME_WAIT_MS)
       .map((s) => ({
         id: s.id,
         name: s.name || `Deltager ${s.track.id.replace(/\W/g, '').slice(0, 4)}`,
-        hasName: Boolean(s.name),
+        identity: s.who,
+        hasName: Boolean(s.who),
         kind: s.kind,
         width: s.width,
         height: s.height,
@@ -445,10 +517,17 @@
     timers.forEach(clearInterval);
     rtc.closeAll();
     for (const source of [...sources.values()]) removeSource(source);
+    try {
+      if (port) port.disconnect();
+    } catch {
+      // Extensionen er allerede væk.
+    }
+    port = null;
   }
+  DWO.stopContent = shutdown;
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
+    if (dead || area !== 'local') return;
     for (const key of Object.keys(DEFAULTS)) {
       if (changes[key]) settings[key] = changes[key].newValue ?? DEFAULTS[key];
     }
@@ -456,6 +535,7 @@
   });
 
   chrome.storage.local.get(DEFAULTS).then((stored) => {
+    if (dead) return;
     settings = { ...DEFAULTS, ...stored };
     connectPort();
     applyCapture();

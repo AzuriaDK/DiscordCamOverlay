@@ -88,7 +88,7 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 
 | Fra | Besked | Indhold |
 |---|---|---|
-| sender | `participants` | Fuldt snapshot: `id, name, hasName, kind, width, height, speaking` |
+| sender | `participants` | Fuldt snapshot: `id, identity, name, hasName, kind, width, height, speaking` |
 | sender | `offer`, `ice-candidate` | `overlayId, participantId, epoch` + `sdp` / `candidate` |
 | sender | `bye` | Fjern mine deltagere med det samme |
 | overlay | `answer`, `ice-candidate` | `participantId, epoch` + `sdp` / `candidate` |
@@ -104,11 +104,12 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 
 - **Synlighed afgøres ét sted:** `visibleFor()` i `server.js`. PANIK giver en tom liste; overlays rydder straks, og afsenderen lukker forbindelserne. PANIK gemmes og overlever en genstart.
 - **Nye deltagere er skjult**, til de godkendes, medmindre Auto-godkend er slået til.
-- **Godkendelse og slot følger navnet** og gemmes i `config.json`. Dubletter af et navn, navneskift og genbrugte tracks kræver ny godkendelse. Mock og deltagere uden navn gemmes ikke.
+- **Godkendelse og slot følger brugernavnet** (`identity`; ellers visningsnavnet) og gemmes i `config.json`. Dubletter af et navn, navneskift og genbrugte tracks kræver ny godkendelse. Mock og deltagere uden navn gemmes ikke.
 - **En slot har én ejer.** Vælges en optaget slot, bliver den tidligere ejer "Ikke tildelt".
 - **Adgangskontrol:** Serveren tjekker `Host` og `Origin`, fordi enhver hjemmeside ellers kunne forbinde til `127.0.0.1` og hente videoen. Der er ingen adgangskode, så brug kun et netværk, du stoler på.
 - **Service worker-genstart:** Serveren beholder en afsender i 5 sekunder, og WebRTC-forbindelserne ligger i `content.js`, så billedet fortsætter.
 - **Mistet server:** Overlays rydder efter 3 sekunder, fordi PANIK ikke virker uden server.
+- **Åbne Discord-faner kobles på automatisk**, når extensionen installeres, genindlæses, eller popup'en åbnes. Et igangværende opkald skal ikke genindlæses.
 
 ## Skift til LAN-IP
 
