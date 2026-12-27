@@ -916,3 +916,8 @@ body[data-panic='1'] .participant[data-approved='1'][data-online='1'] .participa
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- Debug-log ------------------------------------------------------------ */
+
+.log-control { width: 132px; flex: none; }
+#log-download { margin-top: 8px; text-decoration: none; }

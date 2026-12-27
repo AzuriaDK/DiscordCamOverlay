@@ -151,6 +151,26 @@
               <div class="clients__item"><dt>Paneler</dt><dd id="panel-count">0</dd></div>
             </dl>
           </section>
+
+          <section id="logging-section" class="card" aria-labelledby="logging-heading">
+            <div class="card__head">
+              <h2 id="logging-heading">Debug-log</h2>
+            </div>
+            <label class="toggle" for="log-level-select">
+              <span class="toggle__label">Logning</span>
+              <select id="log-level-select" class="slot-select log-control">
+                <option value="off">Slået fra</option>
+                <option value="info">Vigtigste</option>
+                <option value="debug">Alt (debug)</option>
+              </select>
+            </label>
+            <label class="toggle" for="log-retention-input">
+              <span class="toggle__label">Gem i antal dage</span>
+              <input id="log-retention-input" class="slot-select log-control" type="number" min="1" max="90" step="1" value="7" />
+            </label>
+            <a id="log-download" class="button button--ghost" href="/api/logs/latest" download>Hent seneste log</a>
+            <p class="hint">Loggen ligger i <code>server/logs</code> på denne computer og indeholder deltagernes navne, men ingen video.</p>
+          </section>
         </div>
       </main>
     </div>

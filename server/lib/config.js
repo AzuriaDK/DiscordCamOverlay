@@ -16,6 +16,8 @@ const DEFAULT_PATH = path.join(ROOT, 'config.json');
 
 const LAYOUTS = ['bottom-row', 'right-column', 'grid', 'corners'];
 const SLOT_COUNT = 6;
+const LOG_LEVELS = ['off', 'info', 'debug'];
+const MAX_RETENTION_DAYS = 90;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
@@ -24,10 +26,13 @@ function validSlot(value) {
   return Number.isInteger(value) && value >= 1 && value <= SLOT_COUNT ? value : null;
 }
 
+const validRetention = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_RETENTION_DAYS;
+
 /** Gør vilkårligt JSON-indhold til en gyldig konfiguration. */
 function normalize(raw) {
   const src = isObject(raw) ? raw : {};
   const s = isObject(src.settings) ? src.settings : {};
+  const l = isObject(src.logging) ? src.logging : {};
   const port = Number(src.port);
   const participants = {};
   const usedSlots = new Set();
@@ -49,6 +54,11 @@ function normalize(raw) {
       showLabels: bool(s.showLabels, true),
       showSpeakerFrame: bool(s.showSpeakerFrame, true),
       panic: bool(s.panic, false)
+    },
+    logging: {
+      level: LOG_LEVELS.includes(l.level) ? l.level : 'debug',
+      retentionDays: validRetention(l.retentionDays) ? l.retentionDays : 7,
+      maxTotalMb: Number.isFinite(l.maxTotalMb) && l.maxTotalMb > 0 ? l.maxTotalMb : 100
     },
     participants
   };
@@ -100,4 +110,4 @@ function load(file = process.env.OVERLAY_CONFIG || DEFAULT_PATH) {
   };
 }
 
-module.exports = { load, normalize, validSlot, LAYOUTS, SLOT_COUNT };
+module.exports = { load, normalize, validSlot, validRetention, LAYOUTS, LOG_LEVELS, SLOT_COUNT };

@@ -110,6 +110,15 @@
     }
   }
 
+  function renderLogging() {
+    const { level, retentionDays } = state.logging;
+    document.body.dataset.logging = level;
+    if (document.activeElement !== $('log-level-select')) $('log-level-select').value = level;
+    if (document.activeElement !== $('log-retention-input')) {
+      $('log-retention-input').value = retentionDays;
+    }
+  }
+
   // --- URL'er og klienter ---------------------------------------------------------
 
   /** navigator.clipboard findes kun på https/127.0.0.1 – ikke på en LAN-IP eller i alle docks. */
@@ -184,6 +193,7 @@
       renderSettings();
       renderParticipants();
       renderClients();
+      renderLogging();
     }
   });
 
@@ -212,5 +222,17 @@
       socket.send({ type: 'set-setting', name: input.dataset.setting, value: input.checked });
     });
   }
+  $('log-level-select').addEventListener('change', (event) => {
+    socket.send({ type: 'set-logging', level: event.target.value });
+  });
+  $('log-retention-input').addEventListener('change', (event) => {
+    const { valueAsNumber: days, validity } = event.target;
+    if (validity.valid && Number.isInteger(days)) {
+      socket.send({ type: 'set-logging', retentionDays: days });
+    } else {
+      event.target.value = state ? state.logging.retentionDays : 7;
+    }
+  });
+  socket.logPageErrors();
   addEventListener('pagehide', () => mock.stop());
 })();

@@ -14,11 +14,14 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer, WebSocket } = require('ws');
-const { load, validSlot, LAYOUTS, SLOT_COUNT } = require('./lib/config');
+const { load, validSlot, validRetention, LAYOUTS, LOG_LEVELS, SLOT_COUNT } = require('./lib/config');
+const { createLogger } = require('./lib/logger');
+const { version } = require('./package.json');
 
 const SENDER_GRACE_MS = 5000; // Service workeren må genstarte uden at billedet ryger.
 const HEARTBEAT_MS = 15000;
 const MAX_PARTICIPANTS_PER_SENDER = 32;
+const CLIENT_LOGS_PER_MINUTE = 200;
 const SETTING_TYPES = {
   layout: (v) => LAYOUTS.includes(v),
   autoApprove: (v) => typeof v === 'boolean',
@@ -27,7 +30,18 @@ const SETTING_TYPES = {
 };
 
 const config = load();
-const { host, port, settings } = config.data;
+const { host, port, settings, logging } = config.data;
+const logger = createLogger({
+  dir: process.env.OVERLAY_LOG_DIR || path.join(__dirname, 'logs'),
+  options: logging
+});
+/** log.info('hændelse', { ... }) – skriv aldrig SDP eller IP-adresser. */
+const log = Object.fromEntries(
+  ['debug', 'info', 'warn', 'error'].map((level) => [
+    level,
+    (event, data) => logger.write(level, 'server', event, data)
+  ])
+);
 const publicHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
 const urlHost = publicHost.includes(':') ? `[${publicHost}]` : publicHost;
 const baseUrl = `http://${urlHost}:${port}`;
@@ -160,6 +174,7 @@ function removeParticipant(id) {
   const p = participants.get(id);
   if (!p) return;
   participants.delete(id);
+  log.info('deltager-fjernet', { id, name: p.name });
   if (!p.hasName) volatileRecords.delete(p.key);
   for (const key of epochs.keys()) if (key.endsWith(`|${id}`)) epochs.delete(key);
 }
@@ -217,6 +232,15 @@ function applySnapshot(sender, list) {
       p.key = keyFor(p);
       participants.set(id, p);
       ensureRecord(p, inherit, item.suggestedSlot);
+      log.info(existing ? 'deltager-ny-identitet' : 'deltager-fundet', {
+        id,
+        name: p.name,
+        origin: p.source,
+        kind,
+        size: `${p.width}x${p.height}`,
+        approved: recordOf(p).approved,
+        slot: recordOf(p).slot
+      });
     }
     const record = recordOf(p);
     if (record.name !== p.name) {
@@ -245,7 +269,11 @@ function sync() {
 
   for (const overlay of overlays) {
     const visible = visibleFor(overlay);
-    overlay.visibleIds = new Set(visible.map((p) => p.id));
+    const ids = visible.map((p) => p.id);
+    if (ids.join() !== [...overlay.visibleIds].join()) {
+      log.debug('overlay-viser', { client: overlay.id, mode: overlay.mode, slot: overlay.slot, ids });
+    }
+    overlay.visibleIds = new Set(ids);
     sendIfChanged(overlay, 'state', {
       type: 'state',
       settings: {
@@ -290,6 +318,7 @@ function sync() {
 function describe() {
   return {
     settings: { ...settings },
+    logging: { level: logging.level, retentionDays: logging.retentionDays },
     layouts: LAYOUTS,
     slotCount: SLOT_COUNT,
     participants: [...participants.values()].map((p) => ({
@@ -351,6 +380,15 @@ function handleHello(client, msg) {
   }
 
   client.role = msg.role;
+  log.info('klient-forbundet', {
+    client: client.id,
+    role: client.role,
+    mode: client.mode,
+    slot: client.slot ?? undefined,
+    sender: client.sender?.id,
+    version: text(msg.version, 20) || undefined,
+    browser: client.browser
+  });
   send(client, { type: 'welcome', clientId: client.id, baseUrl });
   sync();
 }
@@ -375,6 +413,9 @@ function relaySignal(client, msg) {
   else if (typeof msg.sdp === 'string') out.sdp = msg.sdp;
   else return;
   send(client.role === 'overlay' ? sender.client : overlay, out);
+  if (msg.type !== 'ice-candidate') {
+    log.debug('signal', { type: msg.type, overlay: overlay.id, id: p.id, epoch: msg.epoch });
+  }
 }
 
 const panelActions = {
@@ -382,6 +423,7 @@ const panelActions = {
     const p = participants.get(msg.id);
     if (!p) return;
     recordOf(p).approved = msg.approved === true;
+    log.info('godkendelse', { name: p.name, approved: recordOf(p).approved });
   },
   'set-slot'(msg) {
     const p = participants.get(msg.id);
@@ -390,13 +432,28 @@ const panelActions = {
     // En slot har højst én ejer; den tidligere ejer bliver "Ikke tildelt".
     if (slot) for (const r of allRecords()) if (r.slot === slot) r.slot = null;
     recordOf(p).slot = slot;
+    log.info('slot-valgt', { name: p.name, slot });
   },
   'set-setting'(msg) {
     if (!Object.hasOwn(SETTING_TYPES, msg.name) || !SETTING_TYPES[msg.name](msg.value)) return;
     settings[msg.name] = msg.value;
+    log.info('indstilling', { name: msg.name, value: msg.value });
+  },
+  'set-logging'(msg) {
+    if (LOG_LEVELS.includes(msg.level) && msg.level !== logging.level) {
+      log.info('log-niveau', { from: logging.level, to: msg.level });
+      const wasOff = logging.level === 'off';
+      logging.level = msg.level;
+      if (wasOff) logStart('log-slået-til');
+    }
+    if (validRetention(msg.retentionDays)) {
+      logging.retentionDays = msg.retentionDays;
+      logger.cleanup();
+    }
   },
   panic(msg) {
     settings.panic = msg.active === true;
+    log.info('panik', { active: settings.panic });
     console.log(`[panel] PANIK ${settings.panic ? 'aktiveret – alt er skjult' : 'ophævet'}`);
   },
   'forget-offline'() {
@@ -408,10 +465,26 @@ const panelActions = {
   }
 };
 
+/** Hændelser fra extension, overlay og panel samles i samme fil, så tidslinjen kan læses samlet. */
+function handleClientLog(client, msg) {
+  const minute = Math.floor(Date.now() / 60000);
+  if (client.logMinute !== minute) Object.assign(client, { logMinute: minute, logCount: 0 });
+  if (++client.logCount > CLIENT_LOGS_PER_MINUTE) {
+    if (client.logCount === CLIENT_LOGS_PER_MINUTE + 1) log.warn('for-mange-logs', { client: client.id });
+    return;
+  }
+  const level = ['debug', 'info', 'warn', 'error'].includes(msg.level) ? msg.level : 'debug';
+  logger.write(level, client.sender?.source || client.role, text(msg.event, 60), {
+    client: client.id,
+    data: msg.data
+  });
+}
+
 function handleMessage(client, msg) {
   if (msg.type === 'ping') return send(client, { type: 'pong' });
   if (msg.type === 'hello') return handleHello(client, msg);
   if (!client.role) return;
+  if (msg.type === 'log') return handleClientLog(client, msg);
 
   if (client.role === 'sender') {
     if (client.sender.client !== client) return;
@@ -434,6 +507,7 @@ function handleMessage(client, msg) {
       const key = pairKey(client.id, msg.participantId);
       const current = epochs.get(key) || 1;
       if (msg.epoch === current) epochs.set(key, current + 1);
+      log.warn('ny-forbindelse-ønsket', { overlay: client.id, id: msg.participantId, reason: text(msg.reason, 40) });
       return sync();
     }
   }
@@ -445,8 +519,9 @@ function handleMessage(client, msg) {
   }
 }
 
-function handleClose(client) {
+function handleClose(client, code) {
   clients.delete(client.id);
+  if (client.role) log.info('klient-afbrudt', { client: client.id, role: client.role, code });
   for (const key of epochs.keys()) if (key.startsWith(`${client.id}|`)) epochs.delete(key);
   const sender = client.sender;
   if (sender && sender.client === client) {
@@ -474,6 +549,16 @@ app.use((req, res, next) => {
 });
 app.get('/', (req, res) => res.redirect('/panel.html'));
 app.get('/api/status', (req, res) => res.json({ ok: true, baseUrl, ...describe() }));
+app.get('/api/logs', (req, res) => res.json({ ...logging, files: logger.files() }));
+app.get('/api/logs/latest', (req, res) => {
+  const [latest] = logger.files();
+  if (!latest) return res.status(404).type('text').send('Der er ingen logfiler endnu');
+  res.download(path.join(logger.dir, latest.name));
+});
+app.get('/api/logs/:name', (req, res) => {
+  if (!logger.files().some((f) => f.name === req.params.name)) return res.sendStatus(404);
+  res.download(path.join(logger.dir, req.params.name));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const server = http.createServer(app);
@@ -483,15 +568,17 @@ server.on('upgrade', (req, socket, head) => {
   const origin = classifyOrigin(req);
   if (!origin) {
     console.warn(`[ws] Afviste forbindelse fra origin ${req.headers.origin || '(ingen)'}`);
+    log.warn('forbindelse-afvist', { origin: text(req.headers.origin, 200), host: text(req.headers.host, 200) });
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
     const client = { id: newId('c'), ws, origin, role: null, sent: {}, alive: true };
+    client.browser = (/(OBS|Edg|OPR|Chrome)\/[\d.]+/.exec(req.headers['user-agent']) || [])[0];
     clients.set(client.id, client);
     ws.on('pong', () => (client.alive = true));
     ws.on('error', (err) => console.warn(`[ws] ${client.id}: ${err.message}`));
-    ws.on('close', () => handleClose(client));
+    ws.on('close', (code) => handleClose(client, code));
     ws.on('message', (data) => {
       client.alive = true;
       let msg;
@@ -517,6 +604,7 @@ const heartbeat = setInterval(() => {
 }, HEARTBEAT_MS);
 
 server.on('error', (err) => {
+  log.error('serverfejl', { code: err.code, message: err.message });
   if (err.code === 'EADDRINUSE') {
     console.error(`FEJL: Port ${port} er allerede i brug. Kører serveren i et andet vindue?`);
   } else if (err.code === 'EADDRNOTAVAIL') {
@@ -527,11 +615,25 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+function logStart(event) {
+  log.info(event, { version, node: process.version, platform: process.platform, host, port, settings, logging });
+}
+
+for (const event of ['uncaughtException', 'unhandledRejection']) {
+  process.on(event, (err) => {
+    console.error(err);
+    log.error('nedbrud', { event, message: String(err && err.message), stack: err && err.stack });
+    process.exit(1);
+  });
+}
+
 server.listen(port, host, () => {
+  logStart('server-startet');
   console.log('Discord Web -> OBS overlay kører');
   console.log(`  Panel:   ${baseUrl}/panel.html`);
   console.log(`  Overlay: ${baseUrl}/overlay.html?mode=grid`);
   console.log(`  Config:  ${config.file}`);
+  console.log(`  Log:     ${logging.level === 'off' ? 'slået fra' : `${logger.dir} (${logging.level}, ${logging.retentionDays} dage)`}`);
   if (host !== '127.0.0.1') {
     console.log('  OBS! Serveren kan nås fra netværket og har ingen adgangskode.');
   }
@@ -542,6 +644,7 @@ function shutdown() {
   if (closing) return;
   closing = true;
   console.log('Lukker ned ...');
+  log.info('server-stopper');
   clearInterval(heartbeat);
   config.flush();
   for (const s of senders.values()) clearTimeout(s.graceTimer);

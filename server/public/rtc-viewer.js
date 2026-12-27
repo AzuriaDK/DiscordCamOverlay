@@ -11,10 +11,12 @@
   const DISCONNECT_TIMEOUT_MS = 3000;
   const STALL_TIMEOUT_MS = 5000;
   const MAX_RETRY_MS = 30000;
+  const SAMPLE_MS = 30000;
 
   DWO.RtcViewer = class RtcViewer {
-    constructor({ send, onStream, onLost }) {
-      Object.assign(this, { send, onStream, onLost });
+    constructor({ send, onStream, onLost, log = () => {} }) {
+      Object.assign(this, { send, onStream, onLost, log }); // log(level, event, data)
+      this.sampledAt = Date.now();
       this.connections = new Map(); // participantId -> conn
       this.retries = new Map(); // participantId -> { count, nextAt }
       setInterval(() => this.watchdog(), WATCHDOG_MS);
@@ -64,7 +66,12 @@
       };
       pc.onconnectionstatechange = () => {
         conn.disconnectedAt = pc.connectionState === 'disconnected' ? Date.now() : 0;
-        if (pc.connectionState === 'failed') this.recover(conn);
+        this.log(pc.connectionState === 'failed' ? 'warn' : 'debug', 'rtc-modtager', {
+          id,
+          epoch,
+          state: pc.connectionState
+        });
+        if (pc.connectionState === 'failed') this.recover(conn, 'ice-fejlede');
       };
     }
 
@@ -89,13 +96,18 @@
           }
         })
         .catch((err) => {
-          if (conn.pc.signalingState !== 'closed') console.warn('[overlay] WebRTC-fejl', err);
+          if (conn.pc.signalingState === 'closed') return;
+          console.warn('[overlay] WebRTC-fejl', err);
+          this.log('error', 'rtc-modtager-fejl', { id: conn.id, message: String(err) });
         });
     }
 
     /** Måler dekodede frames, så et frosset billede opdages, selv om ICE ser sundt ud. */
     async watchdog() {
       const now = Date.now();
+      const sampling = now - this.sampledAt > SAMPLE_MS;
+      const streams = [];
+      if (sampling) this.sampledAt = now;
       for (const conn of [...this.connections.values()]) {
         const stats = await conn.pc.getStats().catch(() => null);
         if (this.connections.get(conn.id) !== conn) continue;
@@ -103,7 +115,19 @@
         let frames = 0;
         if (stats) {
           for (const report of stats.values()) {
-            if (report.type === 'inbound-rtp') frames = report.framesDecoded || 0;
+            if (report.type !== 'inbound-rtp') continue;
+            frames = report.framesDecoded || 0;
+            if (!sampling) continue;
+            streams.push({
+              id: conn.id,
+              state: conn.pc.connectionState,
+              size: `${report.frameWidth || 0}x${report.frameHeight || 0}`,
+              fps: report.framesPerSecond || 0,
+              decoded: frames,
+              dropped: report.framesDropped,
+              lost: report.packetsLost,
+              freezes: report.freezeCount
+            });
           }
         }
         if (frames !== conn.frames) {
@@ -112,6 +136,7 @@
           this.retries.delete(conn.id);
           if (!conn.live && conn.stream) {
             conn.live = true;
+            this.log('info', 'video-vises', { id: conn.id, ms: now - conn.openedAt });
             this.onStream(conn.id, conn.stream);
           }
           continue;
@@ -122,11 +147,14 @@
           conn.kind !== 'screen' && conn.framesAt && now - conn.framesAt > STALL_TIMEOUT_MS;
         const dropped = conn.disconnectedAt && now - conn.disconnectedAt > DISCONNECT_TIMEOUT_MS;
         const timedOut = !conn.framesAt && now - conn.openedAt > CONNECT_TIMEOUT_MS;
-        if (stalled || dropped || timedOut) this.recover(conn);
+        if (stalled || dropped || timedOut) {
+          this.recover(conn, stalled ? 'ingen-frames' : dropped ? 'afbrudt' : 'timeout');
+        }
       }
+      if (streams.length) this.log('debug', 'måling-overlay', { streams });
     }
 
-    recover(conn) {
+    recover(conn, reason) {
       if (this.connections.get(conn.id) !== conn) return;
       if (conn.live) {
         conn.live = false;
@@ -137,7 +165,7 @@
       retry.count++;
       retry.nextAt = Date.now() + Math.min(5000 * retry.count, MAX_RETRY_MS);
       this.retries.set(conn.id, retry);
-      this.send({ type: 'request-stream', participantId: conn.id, epoch: conn.epoch });
+      this.send({ type: 'request-stream', participantId: conn.id, epoch: conn.epoch, reason });
     }
 
     close(id) {

@@ -46,6 +46,7 @@
 
       this.rtc = new DWO.RtcSender({
         send: (msg) => this.socket.send(msg),
+        log: (...args) => this.socket.log(...args),
         getTrack: (id) => this.cameras.find((c) => c.id === id)?.track || null
       });
       this.socket = new DWO.WsClient({

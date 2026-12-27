@@ -1,4 +1,5 @@
 node_modules/
 server/config.json
+server/logs/
 server/config.json.tmp
 server/config.invalid-*.json

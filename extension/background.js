@@ -162,7 +162,7 @@ function acceptContent(port) {
   link.start = () => {
     stop();
     link.socket = new Socket(
-      { role: 'sender', senderId: link.senderId },
+      { role: 'sender', senderId: link.senderId, version: chrome.runtime.getManifest().version },
       {
         onOpen: () => post(port, { type: 'online' }),
         onMessage: (message) => post(port, { type: 'message', message }),

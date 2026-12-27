@@ -11,10 +11,13 @@
   const DWO = (globalThis.DWO = globalThis.DWO || {});
   const MAX_BITRATE = 2500000;
   const MAX_FRAMERATE = 30;
+  const SAMPLE_MS = 30000;
 
   DWO.RtcSender = class RtcSender {
-    /** @param {{send: Function, getTrack: (participantId: string) => MediaStreamTrack|null}} options */
-    constructor({ send, getTrack }) {
+    /** @param {{send: Function, getTrack: (participantId: string) => MediaStreamTrack|null, log?: Function}} options */
+    constructor({ send, getTrack, log = () => {} }) {
+      this.log = log; // log(level, event, data)
+      this.sampler = null;
       this.send = send;
       this.getTrack = getTrack;
       this.connections = new Map(); // "overlay|deltager" -> { pc, epoch, participantId, queue }
@@ -47,6 +50,13 @@
         epoch: item.epoch
       };
       this.connections.set(key, conn);
+      this.sampler ||= setInterval(() => this.sample(), SAMPLE_MS);
+      pc.onconnectionstatechange = () => {
+        this.log(pc.connectionState === 'failed' ? 'warn' : 'debug', 'rtc-sender', {
+          ...address,
+          state: pc.connectionState
+        });
+      };
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
@@ -83,14 +93,39 @@
       if (conn.pc.signalingState === 'closed') return;
       // Overlayets watchdog beder selv om en ny forbindelse (højere epoch).
       console.warn('[overlay] WebRTC-fejl', key, err);
+      this.log('error', 'rtc-sender-fejl', { key, message: String(err) });
     }
 
     close(key) {
       const conn = this.connections.get(key);
       if (!conn) return;
       this.connections.delete(key);
-      conn.pc.onicecandidate = null;
+      conn.pc.onicecandidate = conn.pc.onconnectionstatechange = null;
       conn.pc.close();
+      if (!this.connections.size) {
+        clearInterval(this.sampler);
+        this.sampler = null;
+      }
+    }
+
+    /** Halvt minut mellem målinger: nok til at se CPU-/båndbreddeproblemer i loggen. */
+    async sample() {
+      const streams = [];
+      for (const [key, { pc }] of [...this.connections]) {
+        const stats = await pc.getStats().catch(() => null);
+        for (const r of stats ? stats.values() : []) {
+          if (r.type !== 'outbound-rtp') continue;
+          streams.push({
+            key,
+            state: pc.connectionState,
+            size: `${r.frameWidth || 0}x${r.frameHeight || 0}`,
+            fps: r.framesPerSecond || 0,
+            sent: r.framesSent,
+            limitedBy: r.qualityLimitationReason
+          });
+        }
+      }
+      if (streams.length) this.log('debug', 'måling-sender', { streams });
     }
 
     closeParticipant(participantId) {

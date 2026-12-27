@@ -31,7 +31,9 @@
   let started = false;
   let dead = false;
   let generation = 0;
+  let lastError = '';
   let lastAnnounced = '';
+  let lastVerdicts = '';
   /** track.id -> kilde, der sendes */
   const sources = new Map();
 
@@ -334,14 +336,15 @@
     clone.contentHint = entry.kind === 'screen' ? 'detail' : 'motion';
     clone.addEventListener('ended', () => {
       if (sources.get(track.id) !== source) return;
-      removeSource(source);
+      removeSource(source, 'track-stoppet');
       announce();
     });
     sources.set(track.id, source);
     return source;
   }
 
-  function removeSource(source) {
+  function removeSource(source, reason) {
+    log('info', 'kilde-fjernet', { id: source.id, name: source.name, reason });
     if (sources.get(source.track.id) === source) sources.delete(source.track.id);
     rtc.closeParticipant(source.id);
     source.clone.stop(); // Stopper kun klonen; Discords eget track fortsætter.
@@ -359,7 +362,7 @@
 
     const newPerson = mismatch && entry.who && !sameElement;
     if (newPerson || (mismatch && Date.now() - source.mismatchSince > RENAME_MS)) {
-      removeSource(source);
+      removeSource(source, 'ny-person');
       source = addSource(entry);
     }
     if (!source.who) source.who = entry.who;
@@ -374,6 +377,17 @@
 
   function scan() {
     if (dead) return;
+    try {
+      scanPage();
+    } catch (err) {
+      console.error('[overlay] Skanning fejlede', err);
+      const message = String(err && err.stack).slice(0, 600);
+      if (message !== lastError) log('error', 'skanning-fejlede', { message });
+      lastError = message;
+    }
+  }
+
+  function scanPage() {
     const now = Date.now();
     const seen = new Set();
     const rejected = new Set();
@@ -395,7 +409,9 @@
           (e) => e.who && e.who === source.who && e.kind === source.kind
         );
         const gone = rejected.has(source.track.id) || source.track.readyState !== 'live';
-        if (gone || replaced || now - source.missingSince > MISSING_GRACE_MS) removeSource(source);
+        if (gone || replaced || now - source.missingSince > MISSING_GRACE_MS) {
+          removeSource(source, gone ? 'filtreret-eller-stoppet' : replaced ? 'erstattet' : 'væk-fra-siden');
+        }
       }
       for (const entry of accepted) {
         const source = sources.get(entry.track.id);
@@ -403,8 +419,26 @@
         else addSource(entry);
       }
       announce();
+      logVerdicts(entries);
     }
     postDebug(entries);
+  }
+
+  /** Logger kun, når vurderingen af siden ændrer sig – ikke ved hver skanning. */
+  function logVerdicts(entries) {
+    const videos = entries.map((e) => ({
+      track: e.track ? e.track.id.slice(0, 8) : null,
+      name: e.name,
+      from: e.nameFrom,
+      kind: e.kind,
+      self: Boolean(e.self),
+      muted: Boolean(e.track && e.track.muted),
+      reason: e.reason
+    }));
+    const json = JSON.stringify(videos);
+    if (json === lastVerdicts) return;
+    lastVerdicts = json;
+    log('info', 'videoer-på-siden', { hidden: document.hidden, videos });
   }
 
   function updateSpeaking() {
@@ -436,9 +470,14 @@
   }
 
   const sendToServer = (message) => post({ type: 'send', message });
+  /** Til serverens debug-log. Sendes kun under capture. */
+  const log = (level, event, data) => {
+    if (started) sendToServer({ type: 'log', level, event, data });
+  };
 
   const rtc = new DWO.RtcSender({
     send: sendToServer,
+    log,
     getTrack: (id) => [...sources.values()].find((s) => s.id === id)?.clone || null
   });
 
@@ -507,6 +546,7 @@
     }
     port.onMessage.addListener((msg) => {
       if (msg.type === 'online') {
+        lastVerdicts = ''; // Ny serverforbindelse: skriv hele billedet i loggen igen.
         announce(true);
       } else if (msg.type === 'message' && started) {
         if (msg.message.type === 'subscriptions') rtc.setSubscriptions(msg.message.items);

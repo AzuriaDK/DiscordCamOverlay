@@ -35,6 +35,10 @@ Tilføj `&labels=0` eller `&border=0` for at skjule navneskilt eller taler-ramme
 | Testkameraer fra browseren ses ikke i OBS | Åbn panelet som dock i OBS, og start testkameraerne derfra. |
 | Port 3030 er optaget | Luk det andet servervindue, eller ret `port` i `server/config.json`. |
 
+## Debug-log
+
+Slå loggen til eller fra under **Debug-log** i panelet, og vælg, hvor mange dage den gemmes (1–90). Ændringer virker med det samme. Filerne ligger i `server/logs`, og den seneste kan hentes direkte fra panelet. Loggen indeholder deltagernes navne, så del den kun med nogen, du stoler på.
+
 Tjek af projektet: `cd server && npm run check`.
 
 ## Flyt Discord Web til en separat PC

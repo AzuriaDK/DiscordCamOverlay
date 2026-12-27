@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Discord Web -> OBS Overlay",
   "description": "Sender webcams fra et åbent Discord Web-opkald til et lokalt OBS-overlay. Kun video, kun lokalt.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "scripting"],
   "host_permissions": ["http://127.0.0.1/*", "https://discord.com/*"],

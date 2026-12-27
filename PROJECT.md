@@ -36,6 +36,7 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 |---|---|---|
 | `server/server.js` | HTTP, adgangskontrol, register, synlighed, signalering | Nej |
 | `server/lib/config.js` | Indlæser, validerer og gemmer `config.json` | Nej |
+| `server/lib/logger.js` | Debug-log til disk med retention | Nej |
 | `server/config.example.json` | Skabelon; kopieres til `config.json` ved første start | Nej |
 | `server/public/overlay.html` / `.css` | Overlayets markup og udseende | **Ja** |
 | `server/public/overlay.js` | Overlayets DOM-tilstande | Nej |
@@ -95,6 +96,8 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 | overlay | `request-stream` | Forbindelsen er død; serveren hæver `epoch` |
 | panel | `set-approved`, `set-slot` | `id` + `approved` / `slot` |
 | panel | `set-setting`, `panic`, `forget-offline` | `name, value` / `active` / – |
+| panel | `set-logging` | `level` og/eller `retentionDays` |
+| sender, overlay, panel | `log` | `level, event, data` til debug-loggen |
 | server | `state` | Til overlay (kun synlige deltagere) og panel (alt) |
 | server | `subscriptions` | Til sender: hvilke (overlay, deltager) der skal være forbundet |
 
@@ -110,6 +113,20 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 - **Service worker-genstart:** Serveren beholder en afsender i 5 sekunder, og WebRTC-forbindelserne ligger i `content.js`, så billedet fortsætter.
 - **Mistet server:** Overlays rydder efter 3 sekunder, fordi PANIK ikke virker uden server.
 - **Åbne Discord-faner kobles på automatisk**, når extensionen installeres, genindlæses, eller popup'en åbnes. Et igangværende opkald skal ikke genindlæses.
+
+## Debug-log
+
+`server/logs/overlay-ÅÅÅÅ-MM-DD.log` har én JSON-linje pr. hændelse (`t` er UTC). Server, extension, overlay og panel skriver i samme fil, så forløbet kan læses i rækkefølge. `source` viser, hvem der skrev.
+
+| `logging` i `config.json` | Standard | Betydning |
+|---|---|---|
+| `level` | `debug` | `off`, `info` (vigtige hændelser) eller `debug` (også signalering og målinger) |
+| `retentionDays` | `7` | 1–90. Ældre filer slettes ved start, hver time og ved ændring |
+| `maxTotalMb` | `100` | Overskrides den, slettes de ældste filer først; den nyeste beholdes altid |
+
+- Niveau og dage kan ændres i panelet uden genstart. `maxTotalMb` ændres kun i filen, mens serveren er stoppet.
+- Log aldrig SDP, IP-adresser, tokens eller videoindhold. Mappen er i `.gitignore`, fordi loggen indeholder deltagernavne.
+- Gode indgange ved fejlsøgning: `videoer-på-siden` (hvad blev fundet eller filtreret fra), `overlay-viser`, `video-vises`, `ny-forbindelse-ønsket` (med årsag) og `måling-sender`/`måling-overlay` hvert 30. sekund.
 
 ## Skift til LAN-IP
 

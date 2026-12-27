@@ -8,5 +8,10 @@
     "showSpeakerFrame": true,
     "panic": false
   },
+  "logging": {
+    "level": "debug",
+    "retentionDays": 7,
+    "maxTotalMb": 100
+  },
   "participants": {}
 }

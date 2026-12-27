@@ -57,6 +57,21 @@
       return true;
     }
 
+    /** Hændelse til serverens debug-log. Går tabt, hvis serveren er væk. */
+    log(level, event, data) {
+      this.send({ type: 'log', level, event, data });
+    }
+
+    /** Sender sidens egne JavaScript-fejl til loggen. */
+    logPageErrors() {
+      addEventListener('error', (e) =>
+        this.log('error', 'javascript-fejl', { message: e.message, at: `${e.filename}:${e.lineno}` })
+      );
+      addEventListener('unhandledrejection', (e) =>
+        this.log('error', 'javascript-fejl', { message: String(e.reason) })
+      );
+    }
+
     /** Lukker permanent. `bye` beder serveren rydde op med det samme. */
     stop() {
       this.stopped = true;

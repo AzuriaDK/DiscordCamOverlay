@@ -38,10 +38,20 @@ async function main() {
   const file = path.join(dir, 'config.json');
   const example = JSON.parse(fs.readFileSync(path.join(SERVER, 'config.example.json'), 'utf8'));
   fs.writeFileSync(file, JSON.stringify({ ...example, port }));
+  const logs = path.join(dir, 'logs');
+  fs.mkdirSync(logs);
+  const day = (ago) => {
+    const d = new Date();
+    d.setDate(d.getDate() - ago);
+    const two = (n) => String(n).padStart(2, '0');
+    return `overlay-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.log`;
+  };
+  for (const ago of [2, 6, 7, 40]) fs.writeFileSync(path.join(logs, day(ago)), '{}\n');
+  fs.writeFileSync(path.join(logs, 'mine-noter.txt'), 'skal blive');
 
   const child = spawn(process.execPath, ['server.js'], {
     cwd: SERVER,
-    env: { ...process.env, OVERLAY_CONFIG: file }
+    env: { ...process.env, OVERLAY_CONFIG: file, OVERLAY_LOG_DIR: logs }
   });
   let output = '';
   child.stdout.on('data', (d) => (output += d));
@@ -141,6 +151,28 @@ async function main() {
     again.send({ type: 'participants', participants: [person('x', 'Anna')] });
     await until('samme person igen', () => slot2.state.participants[0]?.id === 'x');
     console.log('  ok    genindlæst extension beholder godkendelse og slot');
+
+    const exists = (ago) => fs.existsSync(path.join(logs, day(ago)));
+    const lines = () => fs.readFileSync(path.join(logs, day(0)), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual([2, 6, 7, 40].map(exists), [true, true, false, false]);
+    panel.send({ type: 'set-logging', retentionDays: 2 });
+    await until('kortere retention', () => !exists(2) && !exists(6));
+    assert.ok(fs.existsSync(path.join(logs, 'mine-noter.txt')), 'Slettede en fremmed fil');
+    again.send({ type: 'log', level: 'info', event: 'fra-klient', data: { a: 1 } });
+    await until('klientlog', () => lines().some((l) => l.event === 'fra-klient' && l.source === 'discord'));
+    for (const event of ['server-startet', 'deltager-fundet', 'godkendelse', 'panik', 'forbindelse-afvist']) {
+      assert.ok(lines().some((l) => l.event === event), `Mangler ${event} i loggen`);
+    }
+    assert.ok(!fs.readFileSync(path.join(logs, day(0)), 'utf8').includes('"sdp"'));
+    assert.equal((await fetch(`${base}/api/logs/latest`)).status, 200);
+    assert.equal((await fetch(`${base}/api/logs/..%2Fconfig.json`)).status, 404);
+    panel.send({ type: 'set-logging', level: 'off' });
+    await until('log fra', () => panel.state.logging.level === 'off');
+    const count = lines().length;
+    again.send({ type: 'log', level: 'error', event: 'må-ikke-skrives' });
+    await wait(200);
+    assert.equal(lines().length, count);
+    console.log('  ok    log: hændelser, retention, download og slå fra');
 
     again.send({ type: 'bye' });
     await wait(5200); // Den gamle afsenders frist udløber.

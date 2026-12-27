@@ -131,6 +131,7 @@
 
   const viewer = new DWO.RtcViewer({
     send: (msg) => socket.send(msg),
+    log: (...args) => socket.log(...args),
     onStream(id, stream) {
       streams.set(id, stream);
       render(current);
@@ -171,5 +172,6 @@
     }
   });
 
+  socket.logPageErrors();
   render(current);
 })();
