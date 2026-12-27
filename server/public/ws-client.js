@@ -38,7 +38,14 @@
       ws.onmessage = (event) => {
         lastMessage = Date.now();
         const msg = JSON.parse(event.data);
+        if (msg.type === 'welcome') {
+          // OBS genindlæser ikke selv sine kilder. Uden dette kører et åbent overlay
+          // videre med gammel kode, når serveren er opdateret og genstartet.
+          if (this.build && msg.build && this.build !== msg.build) return location.reload();
+          this.build = msg.build;
+        }
         if (msg.type !== 'pong') this.onMessage(msg);
+        return undefined;
       };
       ws.onclose = () => {
         clearInterval(pinger);

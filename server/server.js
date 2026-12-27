@@ -11,6 +11,7 @@
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -49,6 +50,16 @@ const log = Object.fromEntries(
     (event, data) => logger.write(level, 'server', event, data)
   ])
 );
+/** Aftryk af siderne. Skifter det, genindlæser åbne overlays og paneler sig selv (se ws-client.js). */
+const build = (() => {
+  const dir = path.join(__dirname, 'public');
+  const hash = crypto.createHash('sha256');
+  for (const name of fs.readdirSync(dir, { recursive: true }).sort()) {
+    const file = path.join(dir, name);
+    if (/\.(html|css|js)$/.test(name)) hash.update(name).update(fs.readFileSync(file));
+  }
+  return hash.digest('hex').slice(0, 12);
+})();
 const publicHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
 const urlHost = publicHost.includes(':') ? `[${publicHost}]` : publicHost;
 const baseUrl = `http://${urlHost}:${port}`;
@@ -450,7 +461,7 @@ function handleHello(client, msg) {
     version: text(msg.version, 20) || undefined,
     browser: client.browser
   });
-  send(client, { type: 'welcome', clientId: client.id, baseUrl });
+  send(client, { type: 'welcome', clientId: client.id, baseUrl, build });
   sync();
 }
 

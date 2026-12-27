@@ -124,6 +124,7 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 - **En slot har én ejer.** Vælges en optaget slot, bliver den tidligere ejer "Ikke tildelt".
 - **Adgangskontrol:** Serveren tjekker `Host` og `Origin`, fordi enhver hjemmeside ellers kunne forbinde til `127.0.0.1` og hente videoen. Der er ingen adgangskode, så brug kun et netværk, du stoler på.
 - **Service worker-genstart:** Serveren beholder en afsender i 5 sekunder, og WebRTC-forbindelserne ligger i `content.js`, så billedet fortsætter.
+- **Opdateringer slår igennem af sig selv:** Serveren sender et aftryk af `public/` (`build`) i `welcome`. Er det ændret efter en genstart, genindlæser overlays og panel sig selv.
 - **Mistet server:** Overlays rydder efter 3 sekunder, fordi PANIK ikke virker uden server.
 - **Åbne Discord-faner kobles på automatisk**, når extensionen installeres, genindlæses, eller popup'en åbnes. Et igangværende opkald skal ikke genindlæses.
 
