@@ -33,7 +33,7 @@ function jsFiles(dir) {
 const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 console.log('Syntaks');
-for (const file of [...jsFiles('server'), ...jsFiles('extension')]) {
+for (const file of [...jsFiles('server'), ...jsFiles('extension'), ...jsFiles('streamdeck')]) {
   check(file, () => execFileSync(process.execPath, ['--check', path.join(ROOT, file)], { stdio: 'pipe' }));
 }
 
@@ -51,6 +51,12 @@ check('extension/manifest.json', () => {
     ...m.content_scripts.flatMap((c) => c.js)
   ];
   for (const f of files) assert(fs.existsSync(path.join(ROOT, 'extension', f)), `Mangler ${f}`);
+});
+check('streamdeck manifest.json', () => {
+  const dir = 'streamdeck/dk.azuria.discordcam.sdPlugin';
+  const m = JSON.parse(read(`${dir}/manifest.json`));
+  assert(fs.existsSync(path.join(ROOT, dir, m.CodePath)), `Mangler ${m.CodePath}`);
+  assert(m.Actions.every((a) => a.UUID.startsWith(`${m.UUID}.`)), 'Action-UUID skal starte med pluginets UUID');
 });
 check('obs/discord-web-overlay-scenes.json', () => {
   const obs = JSON.parse(read('obs/discord-web-overlay-scenes.json'));

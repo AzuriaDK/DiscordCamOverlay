@@ -1,0 +1,177 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Discord Cam Overlay",
+  "Version": "0.6.0.0",
+  "Author": "Azuria",
+  "UUID": "dk.azuria.discordcam",
+  "Description": "Styr Discord-kameraerne i OBS uden at åbne panelet.",
+  "Category": "Discord Cam Overlay",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "Name": "Auto (deltagere og funktioner)",
+      "UUID": "dk.azuria.discordcam.auto",
+      "Icon": "imgs/action",
+      "Tooltip": "Fyld taster og drejeknapper med denne; pluginet fordeler selv deltagere og funktioner",
+      "Controllers": [
+        "Keypad",
+        "Encoder"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "layout": "layouts/dial.json",
+        "Icon": "imgs/key",
+        "TriggerDescription": {
+          "Rotate": "Skift",
+          "Push": "Vælg",
+          "Touch": "Vælg"
+        }
+      }
+    },
+    {
+      "Name": "Deltager",
+      "UUID": "dk.azuria.discordcam.participant",
+      "Icon": "imgs/action",
+      "Tooltip": "Vis/skjul en deltager. Hold nede for at fremhæve",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "PANIK: Skjul alle",
+      "UUID": "dk.azuria.discordcam.panic",
+      "Icon": "imgs/action",
+      "Tooltip": "Skjuler alle kameraer med det samme",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Layout",
+      "UUID": "dk.azuria.discordcam.layout",
+      "Icon": "imgs/action",
+      "Tooltip": "Vælg et layout, eller skift til det næste",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Godkend alle",
+      "UUID": "dk.azuria.discordcam.approve-all",
+      "Icon": "imgs/action",
+      "Tooltip": "Godkender alle, der venter",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Følg taleren",
+      "UUID": "dk.azuria.discordcam.follow",
+      "Icon": "imgs/action",
+      "Tooltip": "Fremhæver automatisk den, der taler",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Indstilling til/fra",
+      "UUID": "dk.azuria.discordcam.toggle",
+      "Icon": "imgs/action",
+      "Tooltip": "Slår en visningsindstilling til eller fra",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Næste side",
+      "UUID": "dk.azuria.discordcam.page",
+      "Icon": "imgs/action",
+      "Tooltip": "Bladrer, når der er flere deltagere end taster",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

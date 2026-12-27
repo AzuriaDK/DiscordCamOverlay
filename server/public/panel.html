@@ -204,6 +204,10 @@
                 <span class="toggle__label">Vis taler-ramme</span>
                 <input id="border-toggle" class="switch" type="checkbox" data-setting="showSpeakerFrame" />
               </label>
+              <label class="toggle">
+                <span class="toggle__label">Fremhæv den, der taler</span>
+                <input id="follow-toggle" class="switch" type="checkbox" data-setting="followSpeaker" />
+              </label>
             </div>
           </section>
 
@@ -233,6 +237,7 @@
               <div class="clients__item"><dt>Testkilder</dt><dd id="mock-count">0</dd></div>
               <div class="clients__item"><dt>Overlays</dt><dd id="overlay-count">0</dd></div>
               <div class="clients__item"><dt>Paneler</dt><dd id="panel-count">0</dd></div>
+              <div class="clients__item"><dt>Stream Deck</dt><dd id="deck-count">0</dd></div>
             </dl>
           </section>
 
@@ -265,6 +270,7 @@
           <span class="participant__speaking" data-role="speaking" role="img" aria-label="Taler ikke"></span>
           <strong class="participant__name" data-field="name"></strong>
           <span class="participant__state" data-field="state"></span>
+          <button type="button" class="star" data-action="toggle-featured" aria-pressed="false">★</button>
         </div>
         <p class="participant__meta">
           <span class="source-badge" data-field="source"></span>

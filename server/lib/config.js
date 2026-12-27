@@ -64,6 +64,7 @@ function normalize(raw) {
       autoApprove: bool(s.autoApprove, false),
       showLabels: bool(s.showLabels, true),
       showSpeakerFrame: bool(s.showSpeakerFrame, true),
+      followSpeaker: bool(s.followSpeaker, false),
       panic: bool(s.panic, false)
     },
     logging: {

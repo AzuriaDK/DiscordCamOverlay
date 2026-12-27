@@ -23,8 +23,8 @@ const freePort = () =>
     });
   });
 
-async function until(label, fn) {
-  for (let i = 0; i < 60; i++) {
+async function until(label, fn, tries = 60) {
+  for (let i = 0; i < tries; i++) {
     const value = fn();
     if (value) return value;
     await wait(50);
@@ -136,6 +136,22 @@ async function main() {
     announce(person('a2', 'Anna'), person('b', 'Bo'));
     await until('gammelt visningsnavn', () => slot2.state.participants[0]?.name === 'Anna');
     console.log('  ok    nyt visningsnavn beholder godkendelsen, når brugernavnet er det samme');
+
+    // Fremhæv og følg taleren
+    panel.send({ type: 'set-approved', id: 'b', approved: true });
+    panel.send({ type: 'set-featured', id: 'b' });
+    await until('fremhævet', () => grid.state.settings.layout === 'spotlight' && grid.state.participants[0].id === 'b');
+    panel.send({ type: 'set-setting', name: 'followSpeaker', value: true });
+    announce({ ...person('a2', 'Anna'), speaking: true }, person('b', 'Bo'));
+    await wait(700);
+    assert.equal(grid.state.participants[0].id, 'b', 'Skiftede for hurtigt');
+    await until('følger taleren', () => grid.state.participants[0].id === 'a2', 100);
+    panel.send({ type: 'set-featured', id: null });
+    await until('følg slået fra', () => !panel.state.settings.followSpeaker);
+    panel.send({ type: 'set-approved', id: 'b', approved: false });
+    announce(person('a2', 'Anna'), person('b', 'Bo'));
+    await until('kun Anna', () => grid.state.participants.length === 1);
+    console.log('  ok    fremhæv og følg taleren');
 
     sender.send({ type: 'visibility', hidden: true });
     await until('skjult-advarsel', () => panel.state.clients.senders.some((s) => s.hidden && s.cameras === 2));

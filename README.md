@@ -19,6 +19,28 @@ Fortæl deltagerne, at deres kamera vises i din stream eller optagelse, før du 
 
 Discord sætter video på pause, når siden er skjult. `start-discord.bat` åbner Chrome med indstillinger, der holder siden aktiv, selv om andre vinduer dækker den. Den bruger sin egen Chrome-profil, så første gang skal du logge ind på Discord og installere extensionen dér. Vinduet må gerne være dækket, men ikke minimeret, og Discord skal være den valgte fane.
 
+## Stream Deck
+
+Pluginet gør det samme som panelet, så panelet ikke behøver at være åbent. Serveren skal stadig køre. Kræver Stream Deck-appen 7.1 eller nyere.
+
+1. Dobbeltklik på `streamdeck/dk.azuria.discordcam.streamDeckPlugin`, og bekræft installationen.
+2. Lav en ny mappe eller side på din Stream Deck.
+3. Træk **Discord Cam Overlay → Auto** ind på en tast, og kopiér den til alle de andre.
+
+På **Stream Deck +** trækker du også Auto ned på de fire drejeknapper.
+
+| Model | Auto-tasterne bliver til |
+|---|---|
+| **XL** (32) | 16 deltagere, alle 10 layouts, Følg taleren, Godkend alle, navneskilte, taler-ramme, side og PANIK |
+| **+** (8 taster) | 6 deltagere, Godkend alle og PANIK |
+| **+** (drejeknapper) | Layout, Fremhæv deltager, bladr i deltagere og Følg taleren |
+| Andre modeller | Deltagere først, derefter så mange funktioner, der er plads til. PANIK er altid sidst |
+
+- **Kort tryk** på en deltager viser eller skjuler. **Langt tryk** fremhæver.
+- Grøn tast = vises. Grøn ramme = taler. Stjerne = fremhævet.
+- Alle funktioner findes også som enkelte taster, hvis du selv vil bestemme placeringen.
+- Bruger serveren en anden adresse, så ret **Server** i tastens indstillinger.
+
 ## Overlay-URL'er
 
 | URL | Viser |

@@ -54,6 +54,8 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 | `extension/content.js` | Finder videoer, navne og taler-status | Nej |
 | `extension/popup.html` / `.css` | Popup'ens markup og udseende | **Ja** |
 | `extension/popup.js` | Popup'ens DOM-logik | Nej |
+| `streamdeck/dk.azuria.discordcam.sdPlugin/` | Stream Deck-plugin: `bin/plugin.js` (roller og tryk), `bin/keys.js` (udseende), `bin/protocol.js` (forbindelser), `ui/` (indstillinger) | Kun `keys.js` |
+| `streamdeck/*.streamDeckPlugin` | Pakket plugin til installation; genereret | Nej |
 | `obs/discord-web-overlay-scenes.json` | Genereret Scene Collection; redigér generatoren i stedet | Nej |
 
 ## Kontrakt for styling
@@ -78,7 +80,8 @@ HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<scrip
 
 - Sortér med `order: var(--index)`. Flyttede `<video>`-noder blinker sort.
 - En udtoning på `.is-leaving` må højst vare 250 ms (`LEAVE_MS` i `overlay.js`).
-- `slots` viser 6, 8, 12 eller 16 pladser efter det højeste tildelte slotnummer (`&count=N` låser antallet). `spotlight` viser nr. 1 stort (laveste slotnummer).
+- `slots` viser 6, 8, 12 eller 16 pladser efter det højeste tildelte slotnummer (`&count=N` låser antallet). `spotlight` viser nr. 1 stort.
+- I `spotlight` er den fremhævede nr. 1, ellers laveste slot. "Følg taleren" styres af `followSpeaker()` i `server.js`. Gælder `mode=grid`.
 - Nyt preset: tilføj navnet i `LAYOUTS` (`server/lib/config.js`), felter i bredden/højden i `geometry()` (`overlay.js`), en radioknap i `panel.html` og reglerne i `overlay.css`.
 
 **Panel:** `body[data-connection][data-panic]`, `.participant[data-source][data-kind][data-approved][data-online].is-speaking`, `.url[data-overlay][data-clients]`, `aria-pressed` på `#panic-button` og `#mock-button`.
@@ -87,7 +90,7 @@ HTML må omstruktureres, så længe alle `id`, `data-*`, `<template>` og `<scrip
 
 ## WebSocket-protokol
 
-Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, `panel` og `probe`.
+Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, `panel`, `deck` og `probe`. `deck` (Stream Deck) har samme rettigheder som `panel`.
 
 | Fra | Besked | Indhold |
 |---|---|---|
@@ -101,6 +104,7 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 | panel | `set-setting`, `panic`, `forget-offline` | `name, value` / `active` / – |
 | overlay | `heights` | Felternes højde pr. deltager; sendes videre som `height` i `subscriptions`, så video skaleres ned |
 | panel | `approve-all` | Godkend alle, der er her nu |
+| panel | `set-featured` | `id` eller `null`: vis personen stort (skifter til `spotlight`) |
 | panel | `set-logging` | `level` og/eller `retentionDays` |
 | sender, overlay, panel | `log` | `level, event, data` til debug-loggen |
 | server | `state` | Til overlay (kun synlige deltagere) og panel (alt) |
@@ -136,6 +140,13 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 ## Skjult Discord-vindue
 
 Discord stopper alle videotracks, når `document.hidden` bliver sand (set i loggen 2026-12-27). Vi ændrer ikke på siden for at skjule det for Discord; i stedet holder `start-discord.bat` vinduet synligt for Chrome, og panelet advarer.
+
+## Stream Deck-plugin
+
+- Ingen npm-pakker: Stream Deck kører pluginet i sin egen Node.js 24, som har `WebSocket` indbygget.
+- Auto-tasternes roller bestemmes i `autoRoles()` ud fra antal og model; drejeknapperne på Stream Deck + har `DIAL_ROLES`. Rækkefølgen er læseretningen på enheden.
+- En deltager beholder sin tast, til vedkommende har forladt opkaldet, og pladsen skal bruges til en ny (`assignCells()`).
+- `npm run smoke:deck` tester mod en simuleret Stream Deck. Pak efter ændringer: `npx @elgato/cli pack streamdeck/dk.azuria.discordcam.sdPlugin -o streamdeck -f`. Hæv `Version` i manifestet først.
 
 ## Skift til LAN-IP
 

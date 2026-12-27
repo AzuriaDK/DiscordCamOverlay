@@ -6,6 +6,7 @@
     "autoApprove": false,
     "showLabels": true,
     "showSpeakerFrame": true,
+    "followSpeaker": false,
     "panic": false
   },
   "logging": {

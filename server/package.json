@@ -1,6 +1,6 @@
 {
   "name": "discord-web-overlay-server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Lokal signalering, deltagerregister og hosting til Discord Web -> OBS overlay",
   "private": true,
   "type": "commonjs",
@@ -10,8 +10,9 @@
     "start": "node server.js",
     "obs": "node scripts/generate-obs.js",
     "validate": "node scripts/validate.js",
+    "smoke:deck": "node scripts/smoke-streamdeck.js",
     "smoke": "node scripts/smoke.js",
-    "check": "npm run validate && npm run smoke"
+    "check": "npm run validate && npm run smoke && npm run smoke:deck"
   },
   "dependencies": {
     "express": "^5.1.0",

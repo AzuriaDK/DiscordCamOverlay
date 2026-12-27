@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; padding: 8px 12px; background: #2d2d2d; color: #d8d8d8; font: 12px 'Segoe UI', sans-serif; }
+      label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+      select, input { min-width: 0; padding: 5px; border: 1px solid #555; border-radius: 3px; background: #3d3d3d; color: #fff; font: inherit; }
+      p { margin: 0 0 10px; color: #a8a8a8; line-height: 1.4; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <p data-for="auto" hidden>Fyld en mappe eller side med denne tast. Deltagere vises først, og de sidste taster bliver til funktioner som PANIK, sideskift og layout.</p>
+    <p data-for="auto participant" hidden>Kort tryk: vis eller skjul. Langt tryk: fremhæv.</p>
+    <label data-for="dial" hidden>Drejeknap
+      <select data-setting="dial">
+        <option value="">Automatisk</option>
+        <option value="layout">Layout</option>
+        <option value="featured">Fremhæv deltager</option>
+        <option value="page">Bladr i deltagere</option>
+        <option value="follow">Følg taleren</option>
+      </select>
+    </label>
+    <label data-for="layout" hidden>Layout
+      <select data-setting="layout">
+        <option value="">Automatisk</option>
+        <option value="next">Skift til næste</option>
+        <option value="bottom-row">Bundrække</option>
+        <option value="top-row">Toprække</option>
+        <option value="left-column">Venstre kolonne</option>
+        <option value="right-column">Højre kolonne</option>
+        <option value="block-left">Blok til venstre</option>
+        <option value="block-right">Blok til højre</option>
+        <option value="sides">Begge sider</option>
+        <option value="corners">Hjørner</option>
+        <option value="grid">Gitter</option>
+        <option value="spotlight">Fremhævet</option>
+      </select>
+    </label>
+    <label data-for="toggle" hidden>Indstilling
+      <select data-setting="setting">
+        <option value="followSpeaker">Følg taleren</option>
+        <option value="autoApprove">Auto-godkend nye</option>
+        <option value="showLabels">Navneskilte</option>
+        <option value="showSpeakerFrame">Taler-ramme</option>
+      </select>
+    </label>
+    <label>Server
+      <input id="server-url" type="text" placeholder="http://127.0.0.1:3030" spellcheck="false" />
+    </label>
+    <script src="settings.js"></script>
+  </body>
+</html>

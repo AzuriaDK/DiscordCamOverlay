@@ -22,11 +22,17 @@ const SENDER_GRACE_MS = 5000; // Service workeren må genstarte uden at billedet
 const HEARTBEAT_MS = 15000;
 const MAX_PARTICIPANTS_PER_SENDER = 32;
 const CLIENT_LOGS_PER_MINUTE = 200;
+// "Følg taleren": rolige skift, så et enkelt host ikke flytter billedet.
+const FOLLOW_TICK_MS = 250;
+const FOLLOW_PAUSE_MS = 800; // Så lang en pause tæller stadig som samme talestrøm.
+const FOLLOW_SPEECH_MS = 1200; // Så længe skal en ny person tale, før der skiftes.
+const FOLLOW_HOLD_MS = 3000; // Mindste tid mellem to skift.
 const SETTING_TYPES = {
   layout: (v) => LAYOUTS.includes(v),
   autoApprove: (v) => typeof v === 'boolean',
   showLabels: (v) => typeof v === 'boolean',
-  showSpeakerFrame: (v) => typeof v === 'boolean'
+  showSpeakerFrame: (v) => typeof v === 'boolean',
+  followSpeaker: (v) => typeof v === 'boolean'
 };
 
 const config = load();
@@ -95,6 +101,9 @@ const participants = new Map();
 const volatileRecords = new Map();
 /** `${overlayId}|${participantId}` -> epoch; hæves når et overlay beder om en frisk forbindelse. */
 const epochs = new Map();
+/** Nøglen på den person, der vises stort i layoutet "spotlight". */
+let featuredKey = null;
+let featuredAt = 0;
 
 const newId = (prefix) => `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -268,8 +277,10 @@ function visibleFor(overlay) {
   const approved = [...participants.values()].filter((p) => recordOf(p)?.approved);
   if (overlay.mode === 'slot') return approved.filter((p) => recordOf(p).slot === overlay.slot);
   if (overlay.mode === 'slots') return approved.filter((p) => recordOf(p).slot);
-  // Grid: faste slots først, resten i den rækkefølge de kom til (Array.sort er stabil).
-  return approved.sort((a, b) => (recordOf(a).slot || 99) - (recordOf(b).slot || 99));
+  // Grid: den fremhævede først, så faste slots, så resten i den rækkefølge de kom til.
+  const rank = (p) =>
+    settings.layout === 'spotlight' && p.key === featuredKey ? 0 : recordOf(p).slot || 99;
+  return approved.sort((a, b) => rank(a) - rank(b));
 }
 
 function sync() {
@@ -323,7 +334,35 @@ function sync() {
   }
 
   const panelState = { type: 'state', ...describe() };
-  for (const panel of byRole('panel')) sendIfChanged(panel, 'state', panelState);
+  for (const panel of [...byRole('panel'), ...byRole('deck')]) sendIfChanged(panel, 'state', panelState);
+}
+
+function setFeatured(key, reason) {
+  if (key === featuredKey) return;
+  featuredKey = key;
+  featuredAt = Date.now();
+  log.info('fremhævet', { key, reason });
+}
+
+/** Lader den store plads følge den, der taler. Kører kun, når det er slået til. */
+function followSpeaker() {
+  const now = Date.now();
+  for (const p of participants.values()) {
+    if (!p.speaking) continue;
+    if (!p.spokeAt || now - p.spokeAt > FOLLOW_PAUSE_MS) p.speechStart = now;
+    p.spokeAt = now;
+  }
+  if (!settings.followSpeaker || settings.layout !== 'spotlight' || settings.panic) return;
+  if (now - featuredAt < FOLLOW_HOLD_MS) return;
+  const talking = (p) => p.spokeAt && now - p.spokeAt <= FOLLOW_PAUSE_MS;
+  const visible = [...participants.values()].filter((p) => recordOf(p).approved);
+  if (visible.some((p) => p.key === featuredKey && talking(p))) return;
+  const next = visible
+    .filter((p) => talking(p) && now - p.speechStart >= FOLLOW_SPEECH_MS)
+    .sort((a, b) => a.speechStart - b.speechStart)[0];
+  if (!next) return;
+  setFeatured(next.key, 'taler');
+  sync();
 }
 
 function describe() {
@@ -343,11 +382,13 @@ function describe() {
       speaking: p.speaking,
       approved: recordOf(p).approved,
       slot: recordOf(p).slot,
+      featured: p.key === featuredKey,
       online: Boolean(senders.get(p.senderId)?.client)
     })),
     clients: {
       overlays: byRole('overlay').map((c) => ({ id: c.id, mode: c.mode, slot: c.slot })),
       panels: byRole('panel').length,
+      decks: byRole('deck').length,
       senders: [...senders.values()].map((s) => ({
         id: s.id,
         source: s.source,
@@ -389,7 +430,7 @@ function handleHello(client, msg) {
     client.slot = client.mode === 'slot' ? slot : null;
     client.visibleIds = new Set();
     client.heights = {};
-  } else if (msg.role !== 'panel' && msg.role !== 'probe') {
+  } else if (!['panel', 'deck', 'probe'].includes(msg.role)) {
     return client.ws.close(1008, 'Ukendt rolle');
   }
 
@@ -439,6 +480,15 @@ const panelActions = {
     recordOf(p).approved = msg.approved === true;
     log.info('godkendelse', { name: p.name, approved: recordOf(p).approved });
   },
+  /** Vælg selv, hvem der er stor. Et manuelt valg slår "Følg taleren" fra. */
+  'set-featured'(msg) {
+    const p = participants.get(msg.id);
+    settings.followSpeaker = false;
+    if (!p) return setFeatured(null, 'manuelt');
+    recordOf(p).approved = true;
+    settings.layout = 'spotlight';
+    setFeatured(p.key, 'manuelt');
+  },
   'approve-all'() {
     const hidden = [...participants.values()].filter((p) => !recordOf(p).approved);
     for (const p of hidden) recordOf(p).approved = true;
@@ -456,6 +506,7 @@ const panelActions = {
   'set-setting'(msg) {
     if (!Object.hasOwn(SETTING_TYPES, msg.name) || !SETTING_TYPES[msg.name](msg.value)) return;
     settings[msg.name] = msg.value;
+    if (msg.name === 'followSpeaker' && msg.value) settings.layout = 'spotlight';
     log.info('indstilling', { name: msg.name, value: msg.value });
   },
   'set-logging'(msg) {
@@ -546,7 +597,7 @@ function handleMessage(client, msg) {
     }
   }
 
-  if (client.role === 'panel' && Object.hasOwn(panelActions, msg.type)) {
+  if (['panel', 'deck'].includes(client.role) && Object.hasOwn(panelActions, msg.type)) {
     panelActions[msg.type](msg);
     config.save();
     sync();
@@ -626,6 +677,8 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
+const follower = setInterval(followSpeaker, FOLLOW_TICK_MS);
+
 const heartbeat = setInterval(() => {
   for (const client of clients.values()) {
     if (!client.alive) {
@@ -680,6 +733,7 @@ function shutdown() {
   console.log('Lukker ned ...');
   log.info('server-stopper');
   clearInterval(heartbeat);
+  clearInterval(follower);
   config.flush();
   for (const s of senders.values()) clearTimeout(s.graceTimer);
   for (const c of clients.values()) c.ws.close(1001, 'Serveren lukker');

@@ -39,6 +39,10 @@
       const now = state.participants.find((x) => x.id === p.id);
       if (now) socket.send({ type: 'set-approved', id: p.id, approved: !now.approved });
     });
+    action(row, 'toggle-featured').addEventListener('click', () => {
+      const now = state.participants.find((x) => x.id === p.id);
+      if (now) socket.send({ type: 'set-featured', id: now.featured ? null : p.id });
+    });
     select.addEventListener('change', () => {
       socket.send({ type: 'set-slot', id: p.id, slot: Number(select.value) || null });
     });
@@ -73,6 +77,10 @@
     const button = action(row, 'toggle-approved');
     setText(button, p.approved ? 'Skjul' : 'Godkend');
     button.setAttribute('aria-label', `${p.approved ? 'Skjul' : 'Godkend'} ${p.name}`);
+    const star = action(row, 'toggle-featured');
+    star.setAttribute('aria-pressed', String(p.featured));
+    star.setAttribute('aria-label', `Fremhæv ${p.name}`);
+    star.title = p.featured ? 'Fremhævet' : 'Vis stort';
     const select = action(row, 'set-slot');
     select.setAttribute('aria-label', `Fast slot til ${p.name}`);
     if (document.activeElement !== select || select.dataset.confirmed !== String(p.slot)) {
@@ -169,13 +177,14 @@
   }
 
   function renderClients() {
-    const { overlays, panels, senders } = state.clients;
+    const { overlays, panels, decks, senders } = state.clients;
     $('hidden-notice').hidden = !senders.some((s) => s.online && s.hidden && s.cameras > 0);
     const online = (source) => senders.filter((s) => s.online && s.source === source).length;
     setText($('discord-count'), String(online('discord')));
     setText($('mock-count'), String(online('mock')));
     setText($('overlay-count'), String(overlays.length));
     setText($('panel-count'), String(panels));
+    setText($('deck-count'), String(decks));
     for (const [id, row] of urlRows) {
       const count = overlays.filter(
         (o) => (o.mode === 'slot' ? `slot-${o.slot}` : o.mode) === id
