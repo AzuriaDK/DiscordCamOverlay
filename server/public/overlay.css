@@ -103,29 +103,7 @@ body {
   pointer-events: none;
 }
 
-/*
- * Når en deltager forsvinder i mode=grid, er video og navn allerede ryddet.
- * Kortet tages ud af flex-flowet, så det aldrig optager plads eller skubber
- * til de øvrige kort, mens det tomme kort toner blødt ud inden for 200 ms.
- */
-.tile.is-leaving {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  visibility: visible;
-  animation: tile-leave var(--fade) ease-out forwards;
-}
-
-@keyframes tile-leave {
-  from {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
+.tile.is-leaving { display: none; }
 
 .tile__video {
   display: block;
