@@ -43,6 +43,14 @@ På **Stream Deck +** trækker du også Auto ned på de fire drejeknapper.
 - Alle funktioner findes også som enkelte taster, hvis du selv vil bestemme placeringen.
 - Bruger serveren en anden adresse, så ret **Server** i tastens indstillinger.
 
+## Ansigtsfiltre
+
+Vælg et filter på det enkelte deltagerkort i panelet, eller brug **Filter på alle** (også *Tilfældige* og *Fjern alle*). Filtre gemmes ikke mellem streams.
+
+På Stream Deck: Tryk på et filter, og tryk så på en eller flere deltagere. Samme filter igen fjerner det. Langt tryk på filteret giver det til alle.
+
+Ansigterne findes lokalt i OBS. Intet billede sendes ud af computeren. Hvert ansigt med filter koster CPU, så brug færre ad gangen, hvis billedet hakker. Filteret kræver, at ansigtet er nogenlunde synligt forfra.
+
 ## Overlay-URL'er
 
 | URL | Viser |

@@ -29,6 +29,7 @@
   const gridTiles = new Map(); // participantId -> tile
 
   body.dataset.mode = mode;
+  const faceFilters = new DWO.FaceFilters({ log: (...args) => socket.log(...args) });
 
   // --- Felter -----------------------------------------------------------------
 
@@ -36,6 +37,7 @@
     const el = template.content.firstElementChild.cloneNode(true);
     const video = el.querySelector('[data-role="video"]');
     const tile = { el, video, name: el.querySelector('[data-field="name"]'), participantId: null };
+    tile.filter = el.querySelector('[data-role="filter"]');
     const reveal = () => el.classList.toggle('is-visible', Boolean(video.srcObject));
     video.addEventListener('loadeddata', reveal);
     video.addEventListener('playing', reveal);
@@ -60,6 +62,8 @@
     el.dataset.kind = participant ? participant.kind : '';
     tile.name.textContent = participant ? participant.name : '';
     attachStream(tile);
+    faceFilters.set(tile.filter, tile.video, participant ? participant.filter : null);
+    tile.hasFilter = Boolean(participant && participant.filter);
     el.classList.toggle('is-connecting', Boolean(participant && !tile.video.srcObject));
   }
 
@@ -127,7 +131,8 @@
     const heights = {};
     for (const tile of [...slotTiles.values(), ...gridTiles.values()]) {
       if (!tile.participantId || tile.el.hidden) continue;
-      const pixels = tile.el.offsetHeight * devicePixelRatio;
+      // Ansigtet skal være tydeligt nok til at finde, også på et lille felt.
+      const pixels = Math.max(tile.el.offsetHeight * devicePixelRatio, tile.hasFilter ? 360 : 0);
       heights[tile.participantId] = HEIGHTS.find((h) => h >= pixels) || HEIGHTS.at(-1);
     }
     const json = JSON.stringify(heights);

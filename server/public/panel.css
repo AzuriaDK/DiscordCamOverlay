@@ -950,3 +950,6 @@ body[data-panic='1'] .participant[data-approved='1'][data-online='1'] .participa
 }
 .star:hover { background: var(--surface-hover); color: var(--text); }
 .star[aria-pressed='true'] { color: #f5c542; }
+
+.filter-select { grid-column: 1 / -1; }
+.filter-all { margin-bottom: 8px; }

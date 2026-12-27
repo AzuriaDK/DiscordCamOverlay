@@ -20,6 +20,7 @@
         <option value="featured">Fremhæv deltager</option>
         <option value="page">Bladr i deltagere</option>
         <option value="follow">Følg taleren</option>
+        <option value="filter">Vælg filter</option>
       </select>
     </label>
     <label data-for="layout" hidden>Layout
@@ -38,6 +39,14 @@
         <option value="spotlight">Fremhævet</option>
       </select>
     </label>
+    <p data-for="filter" hidden>Tryk, og vælg så en eller flere deltagere. Langt tryk giver alle filteret.</p>
+    <label data-for="filter" hidden>Filter
+      <select id="filter-choice" data-setting="filter">
+        <option value="">Automatisk</option>
+        <option value="random">Tilfældige på alle</option>
+        <option value="none">Fjern alle filtre</option>
+      </select>
+    </label>
     <label data-for="toggle" hidden>Indstilling
       <select data-setting="setting">
         <option value="followSpeaker">Følg taleren</option>
@@ -49,6 +58,7 @@
     <label>Server
       <input id="server-url" type="text" placeholder="http://127.0.0.1:3030" spellcheck="false" />
     </label>
+    <script src="../bin/catalog.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

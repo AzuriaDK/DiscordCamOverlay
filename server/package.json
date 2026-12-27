@@ -1,11 +1,13 @@
 {
   "name": "discord-web-overlay-server",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Lokal signalering, deltagerregister og hosting til Discord Web -> OBS overlay",
   "private": true,
   "type": "commonjs",
   "main": "server.js",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "obs": "node scripts/generate-obs.js",
@@ -16,6 +18,7 @@
     "check": "npm run validate && npm run smoke && npm run smoke:deck"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.21",
     "express": "^5.1.0",
     "ws": "^8.18.0"
   }

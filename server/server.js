@@ -16,6 +16,7 @@ const express = require('express');
 const { WebSocketServer, WebSocket } = require('ws');
 const { load, validSlot, validRetention, LAYOUTS, LOG_LEVELS, SLOT_COUNT } = require('./lib/config');
 const { createLogger } = require('./lib/logger');
+const { FILTERS } = require('./public/filters/catalog');
 const { version } = require('./package.json');
 
 const SENDER_GRACE_MS = 5000; // Service workeren må genstarte uden at billedet ryger.
@@ -103,6 +104,8 @@ const volatileRecords = new Map();
 const epochs = new Map();
 /** Nøglen på den person, der vises stort i layoutet "spotlight". */
 let featuredKey = null;
+/** Deltager-nøgle -> filter-id. Gemmes ikke, så ingen starter næste stream med hundesnude. */
+const faceFilters = new Map();
 let featuredAt = 0;
 
 const newId = (prefix) => `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
@@ -310,6 +313,7 @@ function sync() {
         kind: p.kind,
         slot: recordOf(p).slot,
         speaking: p.speaking,
+        filter: faceFilters.get(p.key) || null,
         epoch: epochs.get(pairKey(overlay.id, p.id)) || 1
       }))
     });
@@ -371,6 +375,7 @@ function describe() {
     logging: { level: logging.level, retentionDays: logging.retentionDays },
     layouts: LAYOUTS,
     slotCount: SLOT_COUNT,
+    filters: FILTERS.map(({ id, name }) => ({ id, name })),
     participants: [...participants.values()].map((p) => ({
       id: p.id,
       name: p.name,
@@ -383,6 +388,7 @@ function describe() {
       approved: recordOf(p).approved,
       slot: recordOf(p).slot,
       featured: p.key === featuredKey,
+      filter: faceFilters.get(p.key) || null,
       online: Boolean(senders.get(p.senderId)?.client)
     })),
     clients: {
@@ -488,6 +494,23 @@ const panelActions = {
     recordOf(p).approved = true;
     settings.layout = 'spotlight';
     setFeatured(p.key, 'manuelt');
+  },
+  /** `id` er en deltager eller "all"; `filter` er et filter-id, "random" eller null. */
+  'set-filter'(msg) {
+    const known = FILTERS.some((f) => f.id === msg.filter);
+    if (!known && msg.filter !== 'random' && msg.filter !== null) return;
+    const targets = [...participants.values()].filter(
+      (p) => p.kind === 'camera' && (msg.id === 'all' || p.id === msg.id)
+    );
+    if (msg.id === 'all' && !msg.filter) faceFilters.clear();
+    // Tilfældigt: bland listen, så alle så vidt muligt får forskellige.
+    const deal = FILTERS.map((f) => f.id).sort(() => Math.random() - 0.5);
+    targets.forEach((p, i) => {
+      const filter = msg.filter === 'random' ? deal[i % deal.length] : msg.filter;
+      if (filter) faceFilters.set(p.key, filter);
+      else faceFilters.delete(p.key);
+    });
+    log.info('filter', { filter: msg.filter, names: targets.map((p) => p.name) });
   },
   'approve-all'() {
     const hidden = [...participants.values()].filter((p) => !recordOf(p).approved);
@@ -629,7 +652,12 @@ app.use((req, res, next) => {
   if (!isAllowedHost(req.headers.host)) return res.status(403).type('text').send('Ukendt host');
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Content-Security-Policy', "frame-ancestors 'self'");
+  // Siderne må kun tale med denne server – heller ikke biblioteker må ringe hjem.
+  res.set(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+      "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; frame-ancestors 'self'"
+  );
   next();
 });
 app.get('/', (req, res) => res.redirect('/panel.html'));
@@ -644,6 +672,13 @@ app.get('/api/logs/:name', (req, res) => {
   if (!logger.files().some((f) => f.name === req.params.name)) return res.sendStatus(404);
   res.download(path.join(logger.dir, req.params.name));
 });
+app.use(
+  '/vendor/mediapipe',
+  express.static(path.join(__dirname, 'node_modules/@mediapipe/tasks-vision'), {
+    // Express kender ikke .cjs som JavaScript, og så afviser browseren filen.
+    setHeaders: (res, file) => file.endsWith('.cjs') && res.type('text/javascript')
+  })
+);
 app.use(express.static(path.join(__dirname, 'public')));
 
 const server = http.createServer(app);

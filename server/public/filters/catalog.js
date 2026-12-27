@@ -1,0 +1,165 @@
+'use strict';
+
+/**
+ * Alle ansigtsfiltre. Eneste sted, de defineres: serveren bruger navnene, overlayet tegningerne.
+ *
+ * Mål: 100 enheder = ansigtets bredde (øre til øre). (0,0) er partens anker, y peger ned.
+ *   brow   øverst i panden      eyes  midt mellem øjnene    nose  næsetippen
+ *   mouth  midt på munden       head  midt i ansigtet
+ * box = [x, y, bredde, højde] er tegningens udsnit. `opens: true` vises, når munden åbnes.
+ */
+(() => {
+  const part = (anchor, box, body, extra = {}) => ({ anchor, box, body, ...extra });
+  const mirror = (body) => `${body}<g transform="scale(-1 1)">${body}</g>`;
+  const gradient = (id, from, to, dir = 'x1="0" y1="0" x2="0" y2="1"') =>
+    `<linearGradient id="${id}" ${dir}><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
+
+  const FILTERS = [
+    {
+      id: 'devil',
+      name: 'Djævlehorn',
+      parts: [
+        part('brow', [-70, -75, 140, 85], `<defs>${gradient('g', '#ff5a3c', '#8e0f12')}</defs>${mirror(
+          '<path d="M-20 2C-34-2-50 0-54 6-66-20-62-50-40-70-44-46-30-24-14-12Z" fill="url(#g)" stroke="#5e0a0c" stroke-width="2" stroke-linejoin="round"/><path d="M-55-12Q-42-20-27-14M-57-28Q-46-36-36-30M-53-44Q-46-50-41-46" fill="none" stroke="#5e0a0c" stroke-width="2" stroke-opacity=".6"/>'
+        )}`)
+      ]
+    },
+    {
+      id: 'viking',
+      name: 'Vikingehjelm',
+      parts: [
+        part('brow', [-120, -110, 240, 165], `<defs>${gradient('s', '#e3e8ee', '#77818d')}${gradient('b', '#e0b458', '#8a5f1d')}${gradient('h', '#fff6df', '#c9ac78')}</defs>${mirror(
+          '<path d="M-56-24C-92-26-116-60-104-104-92-78-74-64-46-58Z" fill="url(#h)" stroke="#8a7346" stroke-width="2"/><path d="M-60-20-46-62-36-58-48-16Z" fill="url(#b)"/>'
+        )}<path d="M-64 4C-66-56-36-84 0-84S66-56 64 4Z" fill="url(#s)" stroke="#4d5661" stroke-width="2"/><path d="M-7-84H7V2H-7Z" fill="url(#b)"/><path d="M-68-10Q0-26 68-10V8Q0-8-68 8Z" fill="url(#b)" stroke="#6b4813" stroke-width="2"/><g fill="#fff1c4" stroke="#6b4813"><circle cx="-52" cy="-3" r="3.4"/><circle cx="-28" cy="-8" r="3.4"/><circle cx="28" cy="-8" r="3.4"/><circle cx="52" cy="-3" r="3.4"/></g><path d="M-8-8H8L6 40 0 50-6 40Z" fill="url(#s)" stroke="#4d5661" stroke-width="2"/>`)
+      ]
+    },
+    {
+      id: 'knight',
+      name: 'Ridderhjelm',
+      parts: [
+        part('brow', [-90, -150, 200, 280], `<defs>${gradient('s', '#eef2f6', '#6f7a86', 'x1="0" y1="0" x2="1" y2="1"')}${gradient('p', '#ff4d5a', '#8d0f24')}</defs><path d="M-4-84C-14-124 20-148 54-132 96-116 104-66 88-28 78-62 52-84 6-82Z" fill="url(#p)" stroke="#660a19" stroke-width="2"/><path fill-rule="evenodd" d="M-70 84V-6C-70-62-38-88 0-88S70-62 70-6V84L34 124H-34ZM-46 14V72L0 104 46 72V14Q0-2-46 14Z" fill="url(#s)" stroke="#454e58" stroke-width="2.5"/><path d="M-74 6C-66-46 66-46 74 6 40-14-40-14-74 6Z" fill="url(#s)" stroke="#454e58" stroke-width="2.5"/><path d="M-48-14Q0-32 48-14M-44-22Q0-39 44-22" fill="none" stroke="#2b3138" stroke-width="4" stroke-linecap="round"/><g fill="#d5a944" stroke="#6b4813"><circle cx="-68" cy="2" r="6"/><circle cx="68" cy="2" r="6"/></g><g fill="#2b3138"><circle cx="-58" cy="62" r="2.6"/><circle cx="-58" cy="74" r="2.6"/><circle cx="58" cy="62" r="2.6"/><circle cx="58" cy="74" r="2.6"/></g>`)
+      ]
+    },
+    {
+      id: 'dog',
+      name: 'Hund',
+      parts: [
+        part('brow', [-100, -50, 200, 130], `<defs>${gradient('e', '#a9713f', '#6a3f1c')}</defs>${mirror(
+          '<path d="M-26-16C-44-46-84-40-90 2-96 42-84 70-68 68-52 66-50 34-46 14-42 2-32-4-26-16Z" fill="url(#e)" stroke="#4a2a10" stroke-width="2"/><path d="M-46-22C-68-24-80-4-80 22-80 44-74 54-68 54-60 52-60 24-56 8-54-6-48-12-46-22Z" fill="#d9a47a" fill-opacity=".55"/>'
+        )}`),
+        part('mouth', [-20, -4, 40, 52], '<path d="M-14 0H14V24C14 48-14 48-14 24Z" fill="#ff7f96" stroke="#c24a63" stroke-width="2"/><path d="M0 4V32" stroke="#c24a63" stroke-width="2"/>', { opens: true }),
+        part('nose', [-44, -22, 88, 54], '<path d="M0-6C-30-10-42 8-34 20-26 32-8 28 0 18 8 28 26 32 34 20 42 8 30-10 0-6Z" fill="#f3dfc6" stroke="#c9a67d" stroke-width="1.5"/><g fill="#7b5a3c"><circle cx="-22" cy="12" r="1.8"/><circle cx="-15" cy="17" r="1.8"/><circle cx="-26" cy="19" r="1.8"/><circle cx="22" cy="12" r="1.8"/><circle cx="15" cy="17" r="1.8"/><circle cx="26" cy="19" r="1.8"/></g><path d="M-16-10C-16-20 16-20 16-10 16 0 6 6 0 6S-16 0-16-10Z" fill="#2a2024"/><ellipse cx="-5" cy="-12" rx="5" ry="2.4" fill="#fff" fill-opacity=".6"/>')
+      ]
+    },
+    {
+      id: 'cat',
+      name: 'Kat',
+      parts: [
+        part('brow', [-75, -65, 150, 80], `<defs>${gradient('e', '#4a4a55', '#24242c')}</defs>${mirror(
+          '<path d="M-64 8C-68-24-62-48-54-58-40-50-22-34-14-18Z" fill="url(#e)" stroke="#15151a" stroke-width="2" stroke-linejoin="round"/><path d="M-56-4C-58-22-55-34-51-42-42-36-34-28-28-20Z" fill="#ff9fb4"/>'
+        )}`),
+        part('nose', [-90, -24, 180, 54], `<path d="M-9-7Q0-12 9-7 7 3 0 5-7 3-9-7Z" fill="#ff8ba4" stroke="#c4506c" stroke-width="1.5"/><path d="M0 5V11M0 11Q-7 18-14 13M0 11Q7 18 14 13" fill="none" stroke="#24242c" stroke-width="2.2" stroke-linecap="round"/><g stroke="#fff" stroke-width="2.6" stroke-linecap="round">${mirror('<path d="M-30 0-84-12M-31 7-86 8M-30 14-82 26" fill="none"/>')}</g>`)
+      ]
+    },
+    {
+      id: 'rabbit',
+      name: 'Kanin',
+      parts: [
+        part('brow', [-60, -140, 120, 150], `<defs>${gradient('e', '#ffffff', '#d9d3dc')}</defs>${mirror(
+          '<path d="M-12-4C-44-40-52-104-34-132-14-128-4-60-6-8Z" fill="url(#e)" stroke="#a9a0ae" stroke-width="2"/><path d="M-16-18C-36-50-40-96-32-116-20-108-13-60-14-20Z" fill="#ffb3c4"/>'
+        )}`),
+        part('nose', [-70, -16, 140, 44], `<path d="M-8-6Q0-10 8-6 6 3 0 4-6 3-8-6Z" fill="#ff8ba4"/><g stroke="#fff" stroke-width="2.2" stroke-linecap="round">${mirror('<path d="M-24 4-62-4M-24 10-62 14" fill="none"/>')}</g>`),
+        part('mouth', [-14, -4, 28, 26], '<g fill="#fff" stroke="#b9b1bd" stroke-width="1.6"><path d="M-11 0H-.5V16Q-6 20-11 16Z"/><path d="M11 0H.5V16Q6 20 11 16Z"/></g>')
+      ]
+    },
+    {
+      id: 'crown',
+      name: 'Krone',
+      parts: [
+        part('brow', [-65, -80, 130, 90], `<defs>${gradient('g', '#ffe27a', '#c98a12')}</defs><path d="M-54 4-60-52-32-28 0-70 32-28 60-52 54 4Q0-12-54 4Z" fill="url(#g)" stroke="#8a5a08" stroke-width="2.5" stroke-linejoin="round"/><path d="M-54 4Q0-12 54 4L53-8Q0-24-53-8Z" fill="#b9770b"/><g stroke="#fff" stroke-opacity=".7"><circle cx="0" cy="-26" r="7" fill="#e0314f"/><circle cx="-30" cy="-16" r="5" fill="#2f7fe0"/><circle cx="30" cy="-16" r="5" fill="#2f7fe0"/></g><g fill="#fff3bd"><circle cx="0" cy="-71" r="5"/><circle cx="-60" cy="-53" r="4.4"/><circle cx="60" cy="-53" r="4.4"/></g>`)
+      ]
+    },
+    {
+      id: 'sunglasses',
+      name: 'Solbriller',
+      parts: [
+        part('eyes', [-60, -22, 120, 48], `<defs>${gradient('l', '#1a1c24', '#4a5370')}</defs>${mirror(
+          '<path d="M-54-14C-40-18-16-18-6-12-4 4-10 20-28 21-46 22-54 8-54-14Z" fill="url(#l)" stroke="#0b0c10" stroke-width="3.5" stroke-linejoin="round"/>'
+        )}<path d="M-8-9Q0-13 8-9" fill="none" stroke="#0b0c10" stroke-width="5"/><g fill="#fff" fill-opacity=".28"><path d="M-46-12H-34L-42 10-48 2Z"/><path d="M16-13H28L18 12 11 4Z"/></g>`)
+      ]
+    },
+    {
+      id: 'santa',
+      name: 'Nissehue',
+      parts: [
+        part('brow', [-75, -110, 170, 130], `<defs>${gradient('r', '#f0343f', '#a60f1c')}</defs><path d="M-58-2C-50-66-6-108 40-92 74-80 86-44 80-14L62-20C60-44 50-52 40-50 54-34 58-18 58-2Z" fill="url(#r)" stroke="#7c0a14" stroke-width="2"/><path d="M40-50C26-62 10-60 0-50" fill="none" stroke="#7c0a14" stroke-width="2" stroke-opacity=".6"/><path d="M-66-8C-68-20-54-22-50-19-40-28-28-28-20-24-10-32 8-32 18-25 28-30 42-28 48-20 58-24 70-16 66-6 70 6 56 12 48 6 40 12 26 10 18 2 8 8-8 8-18 2-28 10-42 12-50 5-60 10-70 4-66-8Z" fill="#fff" stroke="#cfd6de" stroke-width="2"/><circle cx="72" cy="-6" r="13" fill="#fff" stroke="#cfd6de" stroke-width="2"/>`)
+      ]
+    },
+    {
+      id: 'party',
+      name: 'Festhat',
+      parts: [
+        part('brow', [-45, -125, 90, 130], '<defs><clipPath id="c"><path d="M0-106-38-2Q0 8 38-2Z"/></clipPath></defs><g clip-path="url(#c)"><path d="M-50-120H50V20H-50Z" fill="#7a3ff2"/><path d="M-50-4 50-44V-26L-50 14ZM-50-44 50-84V-66L-50-26ZM-50-84 50-124V-106L-50-66Z" fill="#ffd23f"/><g fill="#38e0c0"><circle cx="-12" cy="-22" r="5"/><circle cx="14" cy="-14" r="5"/><circle cx="4" cy="-52" r="4"/></g></g><path d="M0-106-38-2Q0 8 38-2Z" fill="none" stroke="#4a1fa8" stroke-width="2"/><g fill="#ff4f8b"><circle cx="0" cy="-108" r="8"/><circle cx="-8" cy="-112" r="5"/><circle cx="8" cy="-112" r="5"/><circle cx="0" cy="-118" r="5"/></g>')
+      ]
+    },
+    {
+      id: 'clown',
+      name: 'Klovn',
+      parts: [
+        part('brow', [-110, -60, 220, 130], mirror('<g stroke-opacity=".35" stroke="#000" stroke-width="1.5"><circle cx="-58" cy="-22" r="20" fill="#ff8a1f"/><circle cx="-80" cy="-2" r="22" fill="#ff5b2e"/><circle cx="-82" cy="28" r="20" fill="#ffb01f"/><circle cx="-70" cy="48" r="15" fill="#ff5b2e"/></g>')),
+        part('nose', [-50, -20, 100, 40], '<g fill="#ff5c7a" fill-opacity=".45"><circle cx="-36" cy="6" r="12"/><circle cx="36" cy="6" r="12"/></g><circle r="15" fill="#e3122b" stroke="#96081a" stroke-width="2"/><ellipse cx="-5" cy="-6" rx="5" ry="3.4" fill="#fff" fill-opacity=".7"/>')
+      ]
+    },
+    {
+      id: 'gentleman',
+      name: 'Gentleman',
+      parts: [
+        part('brow', [-75, -125, 150, 135], `<defs>${gradient('k', '#3a3d48', '#111217', 'x1="0" y1="0" x2="1" y2="0"')}</defs><path d="M-44-14-50-108Q0-122 50-108L44-14Z" fill="url(#k)" stroke="#07070a" stroke-width="2"/><path d="M-45-20Q0-32 45-20L46-38Q0-50-46-38Z" fill="#a3172e"/><ellipse cx="0" cy="-10" rx="70" ry="13" fill="url(#k)" stroke="#07070a" stroke-width="2"/>`),
+        part('eyes', [8, -20, 60, 84], '<circle cx="31" cy="2" r="16" fill="#cfe8ff" fill-opacity=".2" stroke="#d8a93a" stroke-width="3.5"/><path d="M46 8C56 24 52 44 60 60" fill="none" stroke="#d8a93a" stroke-width="2" stroke-dasharray="3 2"/>'),
+        part('nose', [-48, 4, 96, 32], mirror('<path d="M0 12C-12 6-26 12-32 18-38 22-44 18-42 10-50 26-34 34-20 28-10 26-4 22 0 18Z" fill="#33231a" stroke="#1a100a" stroke-width="1.5"/>'))
+      ]
+    },
+    {
+      id: 'pirate',
+      name: 'Pirat',
+      parts: [
+        part('eyes', [-70, -50, 140, 70], '<path d="M-60-8 54-34" stroke="#15151a" stroke-width="4"/><path d="M-50-12Q-31-22-12-12-12 14-31 16-50 14-50-12Z" fill="#15151a" stroke="#000" stroke-width="2"/>'),
+        part('brow', [-95, -90, 190, 105], `<defs>${gradient('k', '#34343f', '#101015')}</defs><path d="M-88 6C-80-28-54-34-46-58-30-88 30-88 46-58 54-34 80-28 88 6 50-16-50-16-88 6Z" fill="url(#k)" stroke="#000" stroke-width="2"/><path d="M-88 6C-50-16 50-16 88 6" fill="none" stroke="#e2b84a" stroke-width="5"/><g stroke="#f4efe2" stroke-width="5" stroke-linecap="round"><path d="M-18-24 18-48M18-24-18-48"/></g><path d="M-13-46C-13-64 13-64 13-46 13-38 8-36 8-30H-8C-8-36-13-38-13-46Z" fill="#f4efe2"/><g fill="#15151a"><circle cx="-5" cy="-46" r="3.4"/><circle cx="5" cy="-46" r="3.4"/><path d="M0-41-2-37H2Z"/></g>`)
+      ]
+    },
+    {
+      id: 'unicorn',
+      name: 'Enhjørning',
+      parts: [
+        part('brow', [-70, -125, 140, 140], `<defs>${gradient('g', '#fff0a8', '#e2a13a')}</defs>${mirror(
+          '<path d="M-56 0C-62-22-58-40-50-48-38-40-28-28-24-16Z" fill="#fff" stroke="#b9b1c6" stroke-width="2"/><path d="M-50-8C-52-22-50-30-47-35-40-30-36-24-33-18Z" fill="#ffb8d9"/>'
+        )}<path d="M0-118-14-10Q0-4 14-10Z" fill="url(#g)" stroke="#a8701a" stroke-width="2" stroke-linejoin="round"/><path d="M-12-24 11-36M-10-44 8-54M-7-64 6-72M-5-82 4-88" stroke="#a8701a" stroke-width="2.5" stroke-linecap="round"/><g stroke="#fff" stroke-width="1.5"><circle cx="-34" cy="-4" r="9" fill="#ff7fb8"/><circle cx="-18" cy="-8" r="8" fill="#a98bff"/><circle cx="0" cy="-6" r="10" fill="#7fd8ff"/><circle cx="18" cy="-8" r="8" fill="#a98bff"/><circle cx="34" cy="-4" r="9" fill="#ff7fb8"/></g>`)
+      ]
+    },
+    {
+      id: 'halo',
+      name: 'Glorie',
+      parts: [
+        part('brow', [-70, -85, 140, 60], '<ellipse cx="0" cy="-55" rx="48" ry="13" fill="none" stroke="#ffd84a" stroke-opacity=".3" stroke-width="20"/><ellipse cx="0" cy="-55" rx="48" ry="13" fill="none" stroke="#ffd84a" stroke-width="8"/><ellipse cx="0" cy="-56" rx="48" ry="13" fill="none" stroke="#fff8d0" stroke-width="3"/>')
+      ]
+    },
+    {
+      id: 'reindeer',
+      name: 'Rensdyr',
+      parts: [
+        part('brow', [-90, -115, 180, 125], mirror('<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-22-4C-32-34-58-44-60-104M-44-44C-62-46-76-56-80-76M-57-74C-48-80-42-90-42-100" stroke="#4f2f14" stroke-width="13"/><path d="M-22-4C-32-34-58-44-60-104M-44-44C-62-46-76-56-80-76M-57-74C-48-80-42-90-42-100" stroke="#9a6431" stroke-width="8.5"/></g><path d="M-44 6C-70-8-84 0-88 6-76 20-58 20-44 14Z" fill="#9a6431" stroke="#4f2f14" stroke-width="2"/>')),
+        part('nose', [-26, -24, 52, 48], '<circle r="22" fill="#ff2a2a" fill-opacity=".25"/><circle r="14" fill="#e8182a" stroke="#99091a" stroke-width="2"/><ellipse cx="-4" cy="-6" rx="5" ry="3" fill="#fff" fill-opacity=".75"/>')
+      ]
+    },
+    {
+      id: 'astronaut',
+      name: 'Rumhjelm',
+      parts: [
+        part('head', [-120, -120, 240, 240], `<defs>${gradient('w', '#ffffff', '#aab4c0')}<radialGradient id="v" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#d9f1ff" stop-opacity=".38"/><stop offset=".55" stop-color="#7cc0ff" stop-opacity=".1"/><stop offset="1" stop-color="#1d3e78" stop-opacity=".4"/></radialGradient></defs><path fill-rule="evenodd" d="M0-114C66-114 108-68 108-6 108 60 70 106 0 106S-108 60-108-6C-108-68-66-114 0-114ZM0-92C-54-92-84-54-84-4-84 46-56 82 0 82S84 46 84-4C84-54 54-92 0-92Z" fill="url(#w)" stroke="#6c7682" stroke-width="2.5"/><path d="M0-92C54-92 84-54 84-4 84 46 56 82 0 82S-84 46-84-4C-84-54-54-92 0-92Z" fill="url(#v)" stroke="#8a95a3" stroke-width="3"/><path d="M-66-34C-58-62-36-78-14-80" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="7" stroke-linecap="round"/><g stroke="#6c7682" stroke-width="2"><rect x="-116" y="-22" width="18" height="38" rx="6" fill="#e2572b"/><rect x="98" y="-22" width="18" height="38" rx="6" fill="#e2572b"/></g>`)
+      ]
+    }
+  ];
+
+  if (typeof module !== 'undefined') module.exports = { FILTERS };
+  else (globalThis.DWO = globalThis.DWO || {}).FILTERS = FILTERS;
+})();

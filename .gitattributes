@@ -3,3 +3,4 @@
 *.streamDeckPlugin binary
 *.streamDeckProfile binary
 *.png binary
+*.task binary

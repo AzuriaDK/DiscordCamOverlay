@@ -47,6 +47,9 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 | `server/public/rtc-sender.js` | Sender video. **Identisk kopi** i `extension/` | Nej |
 | `server/public/ws-client.js` | WebSocket med genforbindelse | Nej |
 | `server/public/mock-source.js`, `tick-worker.js` | 4–16 syntetiske testkameraer | Nej |
+| `server/public/filters/catalog.js` | Alle filtre: navne og SVG-tegninger. **Identisk kopi** i Stream Deck-pluginet | **Ja** (kopiér til pluginet) |
+| `server/public/filters/face-filters.js`, `face-worker.js` | Ansigtsmåling og tegning | Nej |
+| `server/public/vendor/face_landmarker.task` | Googles ansigtsmodel (MediaPipe, Apache 2.0) | Nej |
 | `server/scripts/validate.js`, `smoke.js` | Tjek og smoke-test | Nej |
 | `server/scripts/generate-obs.js` | Skriver OBS-filen ud fra `config.json` | Nej |
 | `extension/manifest.json` | Manifest V3 | Nej |
@@ -104,6 +107,7 @@ Første besked er altid `{ type: "hello", role }`. Roller: `sender`, `overlay`, 
 | panel | `set-setting`, `panic`, `forget-offline` | `name, value` / `active` / – |
 | overlay | `heights` | Felternes højde pr. deltager; sendes videre som `height` i `subscriptions`, så video skaleres ned |
 | panel | `approve-all` | Godkend alle, der er her nu |
+| panel | `set-filter` | `id` eller `"all"`, `filter`: filter-id, `"random"` eller `null` |
 | panel | `set-featured` | `id` eller `null`: vis personen stort (skifter til `spotlight`) |
 | panel | `set-logging` | `level` og/eller `retentionDays` |
 | sender, overlay, panel | `log` | `level, event, data` til debug-loggen |
@@ -148,6 +152,13 @@ Discord stopper alle videotracks, når `document.hidden` bliver sand (set i logg
 - En deltager beholder sin tast, til vedkommende har forladt opkaldet, og pladsen skal bruges til en ny (`assignCells()`).
 - Færdige dashboards laves af `server/scripts/generate-streamdeck-profiles.js` (`npm run deck:profiles`). Tasterne dér har faste handlinger, ikke `auto`.
 - `npm run smoke:deck` tester mod en simuleret Stream Deck. Pak efter ændringer: `npx @elgato/cli pack streamdeck/dk.azuria.discordcam.sdPlugin -o streamdeck -f`. Hæv `Version` i manifestet først.
+
+## Ansigtsfiltre
+
+- Filtre tegnes i overlayet, på en `<canvas>` oven på videoen. Extensionen og videostrømmen er ikke berørt.
+- `@mediapipe/tasks-vision` er **låst til 0.10.21**. Nyere udgaver sender brugsdata til Google. Serverens Content-Security-Policy spærrer desuden for alle eksterne kald fra siderne; fjern den ikke.
+- Målingen kører i 1–3 workers med indlagt pause, så den ikke tager CPU fra streamen. Tegningen glider mellem målingerne.
+- Nyt filter: tilføj det i `catalog.js` (målene står øverst), kopiér filen til `streamdeck/dk.azuria.discordcam.sdPlugin/bin/`, og pak pluginet igen.
 
 ## Skift til LAN-IP
 

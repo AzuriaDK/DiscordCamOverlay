@@ -10,6 +10,9 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
   const send = (event, data) => ws.send(JSON.stringify({ event, context: uuid, payload: data }));
   const url = document.getElementById('server-url');
 
+  for (const { id, name } of globalThis.DWO.FILTERS) {
+    document.getElementById('filter-choice').add(new Option(name, id));
+  }
   for (const el of document.querySelectorAll('[data-for]')) {
     el.hidden = !el.dataset.for.split(' ').includes(kind);
   }

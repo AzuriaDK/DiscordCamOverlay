@@ -153,6 +153,21 @@ async function main() {
     await until('kun Anna', () => grid.state.participants.length === 1);
     console.log('  ok    fremhæv og følg taleren');
 
+    panel.send({ type: 'set-filter', id: 'a2', filter: 'dog' });
+    await until('filter', () => grid.state.participants[0].filter === 'dog');
+    panel.send({ type: 'set-filter', id: 'a2', filter: '__proto__' });
+    panel.send({ type: 'set-filter', id: 'all', filter: 'random' });
+    await until('tilfældige', () => panel.state.participants.every((p) => p.filter && p.filter !== '__proto__'));
+    panel.send({ type: 'set-filter', id: 'all', filter: null });
+    await until('fjernet', () => panel.state.participants.every((p) => p.filter === null));
+    for (const file of ['/filters/face-worker.js', '/vendor/mediapipe/vision_bundle.cjs', '/vendor/face_landmarker.task']) {
+      const res = await fetch(base + file);
+      assert.equal(res.status, 200, file);
+      if (!file.endsWith('.task')) assert.match(res.headers.get('content-type'), /javascript/, file);
+      await res.body.cancel();
+    }
+    console.log('  ok    ansigtsfiltre på én og alle, og modellen ligger lokalt');
+
     sender.send({ type: 'visibility', hidden: true });
     await until('skjult-advarsel', () => panel.state.clients.senders.some((s) => s.hidden && s.cameras === 2));
     sender.send({ type: 'visibility', hidden: false });

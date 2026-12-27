@@ -5,8 +5,9 @@ if ! command -v node >/dev/null 2>&1; then
   echo "Node.js mangler. Hent version 18 eller nyere fra https://nodejs.org"
   exit 1
 fi
-if [ ! -d node_modules ]; then
-  echo "Installerer afhængigheder (kun første gang) ..."
+# Pakken tjekkes direkte, så en opdatering med nye pakker også bliver installeret.
+if [ ! -d node_modules/@mediapipe/tasks-vision ]; then
+  echo "Installerer afhængigheder ..."
   npm install --no-fund --no-audit
 fi
 exec node server.js

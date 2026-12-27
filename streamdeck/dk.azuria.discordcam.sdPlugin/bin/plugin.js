@@ -9,9 +9,11 @@
 
 const { StreamDeck, OverlayServer } = require('./protocol');
 const keys = require('./keys');
+const { FILTERS } = require('./catalog');
 
 const PREFIX = 'dk.azuria.discordcam.';
 const LONG_PRESS_MS = 500;
+const ARMED_MS = 15000;
 const TOGGLES = {
   followSpeaker: 'Følg taleren',
   autoApprove: 'Auto godkend',
@@ -25,6 +27,10 @@ const holds = new Map(); // context -> timer for langt tryk
 const pages = new Map(); // gruppe -> aktuel side
 let cells = []; // Deltagernes faste pladser: { ident, id|null }
 let state = null;
+/** Valgt filter, der venter på et tryk på en deltager. Slukker selv, så man ikke rammer forkert senere. */
+let armed = null;
+let armedTimer = null;
+let dialFilter = 0;
 
 const server = new OverlayServer((next) => {
   state = next;
@@ -64,6 +70,21 @@ function assignCells() {
   while (cells.length && !cells.at(-1).id) cells.pop();
 }
 
+function arm(filter) {
+  clearTimeout(armedTimer);
+  armed = filter;
+  if (filter) armedTimer = setTimeout(() => arm(null), ARMED_MS);
+  render();
+  return true;
+}
+
+/** Sætter det valgte filter på en person; samme filter igen fjerner det. */
+function applyArmed(p) {
+  const filter = p.filter === armed ? null : armed;
+  arm(armed); // Forlæng, så flere kan få det i træk.
+  return server.send({ type: 'set-filter', id: p.id, filter });
+}
+
 // --- Roller -----------------------------------------------------------------------
 
 const readingOrder = (a, b) => a.row - b.row || a.column - b.column;
@@ -72,6 +93,7 @@ const role = (name, settings = {}) => ({ role: name, settings });
 
 /** Drejeknapperne på Stream Deck +, fra venstre. */
 const DIAL_ROLES = ['layout', 'featured', 'page', 'follow'];
+const DIAL_CHOICES = [...DIAL_ROLES, 'filter'];
 
 /**
  * Auto-taster: deltagere først, funktioner sidst. Fordelingen afhænger af, hvor
@@ -116,7 +138,7 @@ function groups() {
     const extras = auto
       .slice(split)
       .map((k, i) => ({ key: { ...k, settings: tail[i].settings }, role: tail[i].role }));
-    for (const kind of ['layout', 'panic', 'follow', 'approve-all', 'page', 'toggle']) {
+    for (const kind of ['layout', 'panic', 'follow', 'approve-all', 'page', 'toggle', 'filter']) {
       extras.push(...on(kind).map((k) => ({ key: k, role: kind })));
     }
     result.push({ device, people: [...auto.slice(0, split), ...on('participant')], extras, dials });
@@ -142,7 +164,7 @@ function layoutFor(key, group) {
 /** Oversætter en drejeknap til { image, rotate(trin), press }. */
 function describeDial(key, group, index) {
   const { settings, participants, layouts } = state;
-  const chosen = DIAL_ROLES.includes(key.settings.dial) ? key.settings.dial : null;
+  const chosen = DIAL_CHOICES.includes(key.settings.dial) ? key.settings.dial : null;
   const wrapAround = (i, length) => ((i % length) + length) % length;
   const follow = (value) => server.send({ type: 'set-setting', name: 'followSpeaker', value });
 
@@ -179,6 +201,21 @@ function describeDial(key, group, index) {
         press: () => server.send({ type: 'set-featured', id: null })
       };
     }
+    case 'filter': {
+      const filter = FILTERS[dialFilter];
+      const active = armed === filter.id;
+      return {
+        image: keys.dial('Filter', filter.name, {
+          color: active ? '#8f98ff' : keys.C.text,
+          hint: active ? 'Vælg en person' : 'Tryk: brug'
+        }),
+        rotate: (ticks) => {
+          dialFilter = wrapAround(dialFilter + ticks, FILTERS.length);
+          return arm(armed ? FILTERS[dialFilter].id : null);
+        },
+        press: () => arm(active ? null : filter.id)
+      };
+    }
     case 'page': {
       const { current, total } = pageOf(group);
       const go = (page) => {
@@ -213,9 +250,11 @@ function describe(key, kind, group, index) {
       const { size, current } = pageOf(group);
       const cell = cells[current * size + index];
       const p = cell && participants.find((x) => x.id === cell.id);
+      const worn = p && FILTERS.find((f) => f.id === p.filter);
+      const dressing = Boolean(armed && p && p.kind === 'camera');
       return {
-        image: keys.participant(p),
-        press: p && send({ type: 'set-approved', id: p.id, approved: !p.approved }),
+        image: keys.participant(p, dressing, worn && worn.name),
+        press: dressing ? () => applyArmed(p) : p && send({ type: 'set-approved', id: p.id, approved: !p.approved }),
         hold: p && send({ type: 'set-featured', id: p.featured ? null : p.id })
       };
     }
@@ -231,6 +270,21 @@ function describe(key, kind, group, index) {
       return {
         image: keys.layout(settings.layout, true, 'Tryk: næste'),
         press: send({ type: 'set-setting', name: 'layout', value: next })
+      };
+    }
+    case 'filter': {
+      const chosen = key.settings.filter;
+      const all = (filter) => send({ type: 'set-filter', id: 'all', filter });
+      if (chosen === 'none') return { image: keys.command('Fjern filtre', 'Alle'), press: all(null) };
+      if (chosen === 'random') return { image: keys.command('Tilfældige filtre', 'Alle'), press: all('random') };
+      const own = group.extras.filter((e) => e.key.kind === 'filter' && !e.key.settings.filter);
+      const filter =
+        FILTERS.find((f) => f.id === chosen) ||
+        FILTERS[Math.max(0, own.findIndex((e) => e.key === key)) % FILTERS.length];
+      return {
+        image: keys.filterKey(filter, armed === filter.id),
+        press: () => arm(armed === filter.id ? null : filter.id),
+        hold: all(filter.id)
       };
     }
     case 'panic':

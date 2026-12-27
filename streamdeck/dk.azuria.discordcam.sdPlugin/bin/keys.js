@@ -29,6 +29,9 @@ const LAYOUT_ICONS = {
   spotlight: [[3, 3.6, 11.6, 8.8], [16.2, 2.8, 4.8, 2.8], [16.2, 6.6, 4.8, 2.8], [16.2, 10.4, 4.8, 2.8]]
 };
 
+/** Hvor filtrenes ankre sidder på et ansigt (100 enheder bredt, øjnene i 0,0). */
+const FACE = { brow: [0, -37], eyes: [0, 0], nose: [0, 23], mouth: [0, 48], head: [0, 20] };
+
 const C = {
   idle: '#1f2228',
   on: '#1c5c38',
@@ -74,15 +77,40 @@ function lines(value, center, options = {}) {
 const key = (background, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="${background}"/>${body}</svg>`;
 
-function participant(p) {
+/** Miniature af et filter på et neutralt ansigt. `y` og `size` placerer det på tasten. */
+function face(filter, y, size) {
+  const parts = (filter ? filter.parts : [])
+    .map(({ anchor, body }, i) => {
+      // Delene er selvstændige tegninger; id'er gøres unikke, når de samles i én.
+      const unique = body
+        .replace(/ id="(\w+)"/g, ` id="$1${i}"`)
+        .replace(/url\(#(\w+)\)/g, `url(#$1${i})`);
+      return `<g transform="translate(${FACE[anchor]})">${unique}</g>`;
+    })
+    .join('');
+  return `<g transform="translate(72 ${y}) scale(${size})"><ellipse cx="0" cy="18" rx="48" ry="62" fill="#e9b991"/><g fill="#3a2a20"><circle cx="-20" r="5"/><circle cx="20" r="5"/></g><path d="M-16 46Q0 58 16 46" fill="none" stroke="#3a2a20" stroke-width="4" stroke-linecap="round"/>${parts}</g>`;
+}
+
+function filterKey(filter, active) {
+  return key(
+    active ? C.accent : C.idle,
+    face(filter, 66, 0.44) + lines(filter.name, active ? 114 : 124, { size: 20, width: 12, color: active ? C.text : C.muted }) +
+      (active ? text('Vælg person', 137, { size: 16, weight: 400 }) : '')
+  );
+}
+
+const command = (label, hint, background = C.idle) =>
+  key(background, lines(label, 66, { size: 24, width: 10 }) + text(hint, 124, { size: 18, color: C.muted, weight: 400 }));
+
+function participant(p, armed, filterName) {
   if (!p) return key('#121417', '');
   const status = !p.online ? 'Afbrudt' : p.approved ? 'Vises' : 'Skjult';
   return key(
-    p.approved ? C.on : C.idle,
+    armed ? C.accent : p.approved ? C.on : C.idle,
     (p.speaking
       ? `<rect x="5" y="5" width="134" height="134" rx="16" fill="none" stroke="${C.speaking}" stroke-width="8"/>`
       : '') +
-      (p.featured ? text('★', 38, { size: 30, color: C.star }) : p.slot ? text(`Slot ${p.slot}`, 34, { size: 19, color: C.muted }) : '') +
+      (p.featured ? text('★', 38, { size: 30, color: C.star }) : filterName ? text(filterName, 34, { size: 17, color: '#d9dcff' }) : p.slot ? text(`Slot ${p.slot}`, 34, { size: 19, color: C.muted }) : '') +
       lines(p.name, 82, { color: p.approved ? C.text : C.muted }) +
       text(status, 126, { size: 18, color: p.approved ? '#bfe8cf' : C.muted, weight: 400 })
   );
@@ -140,4 +168,4 @@ const page = (current, total) =>
 const offline = () =>
   key('#121417', text('Serveren', 66, { size: 24, color: C.muted }) + text('er slukket', 96, { size: 24, color: C.muted }));
 
-module.exports = { LAYOUT_NAMES, C, dial, participant, layout, panic, toggle, approveAll, page, offline };
+module.exports = { filterKey, command, LAYOUT_NAMES, C, dial, participant, layout, panic, toggle, approveAll, page, offline };

@@ -8,8 +8,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules (
-  echo Installerer pakker. Det sker kun foerste gang ...
+if not exist node_modules\@mediapipe\tasks-vision (
+  echo Installerer pakker. Det sker kun foerste gang og efter stoerre opdateringer ...
   call npm install --no-fund --no-audit
   if errorlevel 1 (
     echo Installationen fejlede. Se fejlen ovenfor.

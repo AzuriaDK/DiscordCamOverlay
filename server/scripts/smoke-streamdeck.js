@@ -165,6 +165,27 @@ async function main() {
   await until('følg til', () => shows('d3', 'Til') && shows('x26', 'Til'));
   console.log('  ok    Stream Deck +: taster og fire drejeknapper');
 
+  appear('f1', 'filter', 5, 0, { filter: 'dog' });
+  appear('f2', 'filter', 5, 1, { filter: 'none' });
+  await until('filter-taster', () => shows('f1', 'Hund') && shows('f2', 'Fjern'));
+  const filterOf = async (name) => (await status()).participants.find((p) => p.name === name).filter;
+  const approvedBefore = (await status()).participants.find((p) => p.name === 'Person5').approved;
+  await press('f1');
+  await until('klar til valg', () => shows('f1', 'Vælg person'));
+  await press('x4');
+  await until('hund på én', () => shows('x4', 'Hund'));
+  assert.equal(await filterOf('Person5'), 'dog');
+  assert.equal(await filterOf('Person6'), null);
+  assert.equal((await status()).participants.find((p) => p.name === 'Person5').approved, approvedBefore);
+  await press('f1');
+  await press('f1', 700);
+  await until('hund på alle', () => shows('x5', 'Hund') && shows('x6', 'Hund'));
+  await press('f2');
+  await until('fjernet', () => !shows('x5', 'Hund'));
+  emit('willDisappear', 'f1');
+  emit('willDisappear', 'f2');
+  console.log('  ok    filtre: vælg person, alle og fjern');
+
   // De færdige dashboards, side for side.
   for (const [b, board] of DASHBOARDS.entries()) {
     for (const [s, page] of board.pages.entries()) {
@@ -184,10 +205,10 @@ async function main() {
       await until(`dashboard ${b}/${s}`, () =>
         placed.every(([c, k]) => images.has(c) && (!wanted[k.action] || shows(c, wanted[k.action])))
       );
-      const texts = placed.filter(([, k]) => ['layout', 'toggle'].includes(k.action)).map(([c]) => images.get(c));
+      const texts = placed.filter(([, k]) => ['layout', 'toggle', 'filter'].includes(k.action)).map(([c]) => images.get(c));
       assert.equal(new Set(texts).size, texts.length, 'To taster med samme funktion');
       if (s === 0) assert.ok(shows(placed[1][0], 'Person2'));
-      if (!(process.env.DECK_DUMP && s === 0)) for (const [c] of placed) emit('willDisappear', c);
+      if (!(process.env.DECK_DUMP)) for (const [c] of placed) emit('willDisappear', c);
     }
   }
   console.log('  ok    færdige dashboards til XL og +');

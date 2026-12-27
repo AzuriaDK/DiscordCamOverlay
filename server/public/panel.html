@@ -39,6 +39,14 @@
             <p id="hidden-notice" class="notice notice--hidden" role="alert" hidden>Discord-vinduet er skjult, så kameraerne stopper om lidt. Gør vinduet synligt, eller start Discord med start-discord.bat.</p>
             <p id="participants-empty" class="empty-state">Ingen kameraer fundet endnu. Start capture i extensionen, eller tænd testkameraerne.</p>
             <button id="approve-all-button" type="button" class="button approve-all" hidden>Godkend alle</button>
+            <label id="filter-all" class="toggle filter-all" for="filter-all-select">
+              <span class="toggle__label">Filter på alle</span>
+              <select id="filter-all-select" class="slot-select compact-control">
+                <option value="" selected disabled>Vælg …</option>
+                <option value="none">Fjern alle</option>
+                <option value="random">Tilfældige</option>
+              </select>
+            </label>
             <ul id="participant-list" class="participants"></ul>
             <div class="card__footer">
               <button id="forget-button" type="button" class="button button--ghost">Glem gemte deltagere, der ikke er her</button>
@@ -279,6 +287,7 @@
         <div class="participant__controls">
           <button type="button" class="button button--approve" data-action="toggle-approved"></button>
           <select class="slot-select" data-action="set-slot"><option value="">Ikke tildelt</option></select>
+          <select class="slot-select filter-select" data-action="set-filter"><option value="">Intet filter</option></select>
         </div>
       </li>
     </template>

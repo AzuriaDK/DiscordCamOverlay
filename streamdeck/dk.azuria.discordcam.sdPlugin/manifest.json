@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Discord Cam Overlay",
-  "Version": "0.6.0.0",
+  "Version": "0.7.0.0",
   "Author": "Azuria",
   "UUID": "dk.azuria.discordcam",
   "Description": "Styr Discord-kameraerne i OBS uden at åbne panelet.",
@@ -161,6 +161,23 @@
       "UUID": "dk.azuria.discordcam.page",
       "Icon": "imgs/action",
       "Tooltip": "Bladrer, når der er flere deltagere end taster",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Filter",
+      "UUID": "dk.azuria.discordcam.filter",
+      "Icon": "imgs/action",
+      "Tooltip": "Tryk, og vælg så en deltager. Hold nede for at give alle filteret",
       "Controllers": [
         "Keypad"
       ],

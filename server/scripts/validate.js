@@ -87,6 +87,12 @@ check('rtc-sender.js er ens i extension og server', () => {
     'Kopiér den ene over den anden'
   );
 });
+check('filterkataloget er ens i server og Stream Deck-plugin', () => {
+  assert(
+    read('server/public/filters/catalog.js') === read('streamdeck/dk.azuria.discordcam.sdPlugin/bin/catalog.js'),
+    'Kopiér server/public/filters/catalog.js over den anden'
+  );
+});
 check('content.js åbner ikke selv netværk', () => {
   assert(!/\b(WebSocket|fetch|XMLHttpRequest|EventSource)\b/.test(code('extension/content.js')), 'Skal gå via background.js');
 });

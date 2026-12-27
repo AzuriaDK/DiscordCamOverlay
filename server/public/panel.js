@@ -34,6 +34,11 @@
     for (let slot = 1; slot <= state.slotCount; slot++) {
       select.add(new Option(`Slot ${slot}`, slot));
     }
+    const filter = action(row, 'set-filter');
+    for (const { id, name } of state.filters) filter.add(new Option(name, id));
+    filter.addEventListener('change', () => {
+      socket.send({ type: 'set-filter', id: p.id, filter: filter.value || null });
+    });
     row.dataset.participantId = p.id;
     action(row, 'toggle-approved').addEventListener('click', () => {
       const now = state.participants.find((x) => x.id === p.id);
@@ -87,6 +92,13 @@
       select.value = p.slot || '';
     }
     select.dataset.confirmed = String(p.slot);
+    const filter = action(row, 'set-filter');
+    filter.hidden = p.kind !== 'camera';
+    filter.setAttribute('aria-label', `Filter på ${p.name}`);
+    if (document.activeElement !== filter || filter.dataset.confirmed !== String(p.filter)) {
+      filter.value = p.filter || '';
+    }
+    filter.dataset.confirmed = String(p.filter);
   }
 
   function renderParticipants() {
@@ -102,6 +114,10 @@
         $('participant-list').append(rows.get(p.id));
       }
       updateRow(rows.get(p.id), p);
+    }
+    $('filter-all').hidden = !state.participants.some((p) => p.kind === 'camera');
+    if ($('filter-all-select').options.length === 3) {
+      for (const { id, name } of state.filters) $('filter-all-select').add(new Option(name, id));
     }
     $('participants-empty').hidden = state.participants.length > 0;
     setText($('participant-count'), String(state.participants.length));
@@ -236,6 +252,11 @@
   $('mock-button').addEventListener('click', () => {
     if (mock.active) mock.stop();
     else mock.start(Number($('mock-count-select').value));
+  });
+  $('filter-all-select').addEventListener('change', (event) => {
+    const { value } = event.target;
+    socket.send({ type: 'set-filter', id: 'all', filter: value === 'none' ? null : value });
+    event.target.value = ''; // En handling, ikke en tilstand: den enkelte kan ændres bagefter.
   });
   $('approve-all-button').addEventListener('click', () => socket.send({ type: 'approve-all' }));
   for (const radio of document.querySelectorAll('input[name="layout"]')) {

@@ -22,6 +22,7 @@ const key = (action, settings = {}) => ({ action, settings });
 const people = (count) => Array.from({ length: count }, () => key('participant'));
 const layout = (name) => key('layout', { layout: name });
 const toggle = (setting) => key('toggle', { setting });
+const filter = (id) => key('filter', { filter: id });
 const dials = ['layout', 'featured', 'page', 'follow'].map((dial) => key('auto', { dial }));
 
 /** Tasterne skrives række for række. En side pr. liste. */
@@ -47,6 +48,16 @@ const DASHBOARDS = [
           key('page'),
           key('panic')
         ]
+      },
+      {
+        keys: [
+          ...people(16),
+          ...['devil', 'viking', 'knight', 'dog', 'cat', 'rabbit', 'crown', 'sunglasses'].map(filter),
+          ...['santa', 'party', 'clown', 'pirate', 'unicorn'].map(filter),
+          filter('random'),
+          filter('none'),
+          key('panic')
+        ]
       }
     ]
   },
@@ -66,6 +77,10 @@ const DASHBOARDS = [
           key('panic')
         ],
         dials
+      },
+      {
+        keys: [...people(6), filter('none'), key('panic')],
+        dials: [key('auto', { dial: 'filter' }), ...dials.slice(1)]
       }
     ]
   }
