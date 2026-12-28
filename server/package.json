@@ -1,6 +1,6 @@
 {
   "name": "discord-web-overlay-server",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Lokal signalering, deltagerregister og hosting til Discord Web -> OBS overlay",
   "private": true,
   "type": "commonjs",

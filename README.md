@@ -62,7 +62,9 @@ På **Stream Deck +** trækker du også Auto ned på de fire drejeknapper.
 
 ## Ansigtsfiltre
 
-Vælg et filter på det enkelte deltagerkort i panelet, eller brug **Filter på alle** (også *Tilfældige* og *Fjern alle*). Filtre gemmes ikke mellem streams. De er delt op i tegnede, animerede, forvrængning, ansigtsmaling og 3D.
+Vælg et filter på det enkelte deltagerkort i panelet, eller brug **Filter på alle** (også *Tilfældige* og *Fjern alle*). Filtre gemmes ikke mellem streams. De er delt op i tegnede, animerede, forvrængning, ansigtsmaling, 3D, talende hoveder og 3D-dyr.
+
+**Egne hoveder:** Læg et PNG- eller WebP-billede med gennemsigtig baggrund i `server/public/filters/custom`, og genstart serveren. Det dukker op under *Egne hoveder* i panelet med personens rigtige øjne og mund klippet ind. I appen ligger mappen i installationsmappen under `resources\server\public\filters\custom`. Gem en kopi af billederne, for de kan forsvinde, når appen opdateres.
 
 På Stream Deck: Tryk på et filter, og tryk så på en eller flere deltagere. Samme filter igen fjerner det. Langt tryk på filteret giver det til alle.
 
@@ -112,5 +114,6 @@ Serveren har ingen adgangskode og bruger ukrypteret HTTP til signalering. Alle p
 
 - 3D-briller: ["Thug Life | Cool glasses | Stylise goggles"](https://sketchfab.com/3d-models/thug-life-cool-glasses-stylise-goggles-75945f055a8c47098fa8aa4b6a698b07) af [MR EXPERT](https://sketchfab.com/Rahul.Kumar5), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
 - Klovnehat: ["Clown Hat"](https://sketchfab.com/3d-models/clown-hat-0f5ef2e6205c4b438c593a979a3ccdae) af [PatelDev](https://sketchfab.com/PatelDev), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+- 3D-vaskebjørn: Google MediaPipe, Apache 2.0 (licensen ligger ved modellen)
 - Ansigtsmåling: [MediaPipe](https://github.com/google-ai-edge/mediapipe) af Google, Apache 2.0
 - 3D-visning: [three.js](https://github.com/mrdoob/three.js), MIT

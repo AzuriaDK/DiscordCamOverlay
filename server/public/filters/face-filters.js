@@ -105,7 +105,11 @@
         if (!this.entries.size) this.stopWorkers();
         return;
       }
-      const filter = DWO.FILTERS.find((f) => f.id === filterId) || null;
+      const filter =
+        DWO.FILTERS.find((f) => f.id === filterId) ||
+        (filterId.startsWith('custom:')
+          ? { id: filterId, cutout: `/filters/custom/${encodeURIComponent(filterId.slice(7))}` }
+          : null);
       const next = entry || {
         id: this.nextId++,
         canvas,
@@ -338,7 +342,12 @@
         DWO.Effects2D.draw(ctx, filter.effect, helpers);
       }
 
-      // 5. 3D Three.js-modeller (GLTF + procedurelle PBR-modeller)
+      // 5. Talende hoveder (Toasterhead, Kartoffel, Banan, dyr og egne PNG'er med rigtige øjne & mund)
+      if (filter && filter.cutout && points && DWO.CutoutHeads) {
+        DWO.CutoutHeads.draw(ctx, filter.cutout, helpers);
+      }
+
+      // 6. 3D Three.js-modeller (GLTF/GLB med 52 ARKit-blendshapes + procedurelle PBR-modeller)
       if (filter && filter.model3d && DWO.ThreeFilters) {
         DWO.ThreeFilters.draw(ctx, filter.model3d, helpers);
       }

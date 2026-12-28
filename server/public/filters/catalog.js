@@ -391,6 +391,127 @@
       parts: [
         preview('brow', mirror('<path d="M-18 2C-36-6-52-24-44-68C-34-46-24-28-10-12Z" fill="#c91622" stroke="#420408" stroke-width="2.5"/>'))
       ]
+    },
+
+    // --- Talende hoveder (objekt/dyr med brugerens rigtige øjne og mund) --------
+    {
+      id: 'head-toaster',
+      name: 'Toasterhead',
+      group: 'Talende hoveder',
+      cutout: 'toaster',
+      parts: [
+        preview('head', '<rect x="-34" y="-82" width="26" height="32" rx="6" fill="#e7b56b" stroke="#8f4f1c" stroke-width="3"/><rect x="8" y="-82" width="26" height="32" rx="6" fill="#e7b56b" stroke="#8f4f1c" stroke-width="3"/><rect x="-58" y="-56" width="116" height="108" rx="18" fill="#d4dde8" stroke="#4e5866" stroke-width="4"/><rect x="58" y="-20" width="14" height="12" rx="4" fill="#e63946"/><circle cx="38" cy="36" r="5" fill="#ff3344"/>')
+      ]
+    },
+    {
+      id: 'head-potato',
+      name: 'Kartoffel',
+      group: 'Talende hoveder',
+      cutout: 'potato',
+      parts: [
+        preview('head', '<ellipse cx="0" cy="0" rx="54" ry="70" fill="#be8c46" stroke="#5c3c14" stroke-width="4"/><circle cx="-24" cy="-34" r="5" fill="#7a5220"/><circle cx="28" cy="36" r="5" fill="#7a5220"/>')
+      ]
+    },
+    {
+      id: 'head-toast',
+      name: 'Ristet brød',
+      group: 'Talende hoveder',
+      cutout: 'toast',
+      parts: [
+        preview('head', '<path d="M-50 64L-46-24C-64-62-22-78 0-68C22-78 64-62 46-24L50 64Z" fill="#e5b363" stroke="#8f4f1c" stroke-width="6"/><rect x="-8" y="-50" width="24" height="18" rx="4" fill="#ffe96b"/>')
+      ]
+    },
+    {
+      id: 'head-banana',
+      name: 'Banan',
+      group: 'Talende hoveder',
+      cutout: 'banana',
+      parts: [
+        preview('head', '<path d="M-14-76C42-56 58 6 38 72C20 84-28 56-34-12C-36-46-28-72-14-76Z" fill="#ffd426" stroke="#8f6200" stroke-width="4"/>')
+      ]
+    },
+    {
+      id: 'head-pizza',
+      name: 'Pizza-slice',
+      group: 'Talende hoveder',
+      cutout: 'pizza',
+      parts: [
+        preview('head', '<path d="M-64-48Q0-74 64-48L0 78Z" fill="#ffd24c" stroke="#b36b18" stroke-width="5"/><circle cx="-22" cy="-24" r="9" fill="#c8242b"/><circle cx="22" cy="-20" r="9" fill="#c8242b"/><circle cx="0" cy="38" r="8" fill="#c8242b"/>')
+      ]
+    },
+    {
+      id: 'head-frog',
+      name: 'Talende frø',
+      group: 'Talende hoveder',
+      cutout: 'frog',
+      parts: [
+        preview('head', '<circle cx="-30" cy="-42" r="22" fill="#4fc947" stroke="#1b5218" stroke-width="3.5"/><circle cx="30" cy="-42" r="22" fill="#4fc947" stroke="#1b5218" stroke-width="3.5"/><ellipse cx="0" cy="6" rx="60" ry="48" fill="#4fc947" stroke="#1b5218" stroke-width="3.5"/><ellipse cx="0" cy="28" rx="40" ry="20" fill="#ccf598"/>')
+      ]
+    },
+    {
+      id: 'head-duck',
+      name: 'Talende and',
+      group: 'Talende hoveder',
+      cutout: 'duck',
+      parts: [
+        preview('head', '<circle cx="0" cy="0" r="58" fill="#ffd424" stroke="#b37e00" stroke-width="4"/><ellipse cx="0" cy="26" rx="32" ry="16" fill="#ff7b1c" stroke="#b54900" stroke-width="3"/>')
+      ]
+    },
+    {
+      id: 'head-tv',
+      name: 'Retro-TV',
+      group: 'Talende hoveder',
+      cutout: 'tv',
+      parts: [
+        preview('head', '<path d="M-8-56L-36-88M8-56L36-88" stroke="#b6c0ce" stroke-width="4" stroke-linecap="round"/><rect x="-66" y="-56" width="132" height="110" rx="14" fill="#6b3e1f" stroke="#2e180a" stroke-width="4"/><rect x="-54" y="-44" width="88" height="86" rx="10" fill="#1b3a2e" stroke="#323842" stroke-width="3"/>')
+      ]
+    },
+
+    // --- Fulde 3D-dyr & karakterer med levende mimik (52 ARKit-blendshapes) -----
+    {
+      id: '3d-raccoon',
+      name: '3D Vaskebjørn',
+      group: '3D-dyr & figurer',
+      model3d: '3d-raccoon',
+      parts: [
+        preview('head', '<circle cx="-38" cy="-46" r="18" fill="#7c828c" stroke="#222" stroke-width="3"/><circle cx="38" cy="-46" r="18" fill="#7c828c" stroke="#222" stroke-width="3"/><ellipse cx="0" cy="0" rx="58" ry="52" fill="#9da3ad" stroke="#222" stroke-width="3"/><path d="M-50-12H50V14H-50Z" fill="#23262e" rx="12"/><ellipse cx="0" cy="22" rx="18" ry="12" fill="#eef1f5"/><circle cx="0" cy="18" r="7" fill="#111"/>')
+      ]
+    },
+    {
+      id: '3d-robot',
+      name: '3D Robot',
+      group: '3D-dyr & figurer',
+      model3d: '3d-robot',
+      parts: [
+        preview('head', '<line x1="0" y1="-58" x2="0" y2="-82" stroke="#9aa5b5" stroke-width="5"/><circle cx="0" cy="-84" r="8" fill="#ff3b30"/><rect x="-54" y="-58" width="108" height="114" rx="12" fill="#b9c4d4" stroke="#36404d" stroke-width="4"/><rect x="-42" y="-42" width="84" height="80" rx="8" fill="#1e2430"/><circle cx="-20" cy="-14" r="10" fill="#00f6ff"/><circle cx="20" cy="-14" r="10" fill="#00f6ff"/><rect x="-26" y="14" width="52" height="10" rx="4" fill="#38ff8c"/>')
+      ]
+    },
+    {
+      id: '3d-frog',
+      name: '3D Frø',
+      group: '3D-dyr & figurer',
+      model3d: '3d-frog',
+      parts: [
+        preview('head', '<circle cx="-28" cy="-44" r="18" fill="#4fc947" stroke="#1b5218" stroke-width="3"/><circle cx="28" cy="-44" r="18" fill="#4fc947" stroke="#1b5218" stroke-width="3"/><circle cx="-28" cy="-44" r="11" fill="#fff"/><circle cx="28" cy="-44" r="11" fill="#fff"/><circle cx="-28" cy="-44" r="5" fill="#111"/><circle cx="28" cy="-44" r="5" fill="#111"/><ellipse cx="0" cy="8" rx="58" ry="44" fill="#4fc947" stroke="#1b5218" stroke-width="3"/>')
+      ]
+    },
+    {
+      id: '3d-duck',
+      name: '3D And',
+      group: '3D-dyr & figurer',
+      model3d: '3d-duck',
+      parts: [
+        preview('head', '<circle cx="0" cy="-2" r="54" fill="#ffd524" stroke="#b37e00" stroke-width="3.5"/><circle cx="-20" cy="-14" r="8" fill="#111"/><circle cx="20" cy="-14" r="8" fill="#111"/><ellipse cx="0" cy="18" rx="28" ry="13" fill="#ff6e1a" stroke="#993b00" stroke-width="3"/>')
+      ]
+    },
+    {
+      id: '3d-cat',
+      name: '3D Kat',
+      group: '3D-dyr & figurer',
+      model3d: '3d-cat',
+      parts: [
+        preview('head', '<polygon points="-46,-28 -36,-78 -8,-44" fill="#f49d4b" stroke="#8a4d12" stroke-width="3"/><polygon points="46,-28 36,-78 8,-44" fill="#f49d4b" stroke="#8a4d12" stroke-width="3"/><circle cx="0" cy="2" r="52" fill="#f49d4b" stroke="#8a4d12" stroke-width="3"/><circle cx="-20" cy="-8" r="10" fill="#26d86c"/><circle cx="20" cy="-8" r="10" fill="#26d86c"/><polygon points="-8,8 8,8 0,18" fill="#ff8ea8"/>')
+      ]
     }
   ];
 

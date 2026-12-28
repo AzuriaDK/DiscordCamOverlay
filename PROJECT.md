@@ -53,8 +53,9 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 | `server/public/mock-source.js`, `tick-worker.js` | 4–16 syntetiske testkameraer | Nej |
 | `server/public/filters/catalog.js` | Alle filtre: navne og SVG-tegninger. **Identisk kopi** i Stream Deck-pluginet | **Ja** (kopiér til pluginet) |
 | `server/public/filters/face-filters.js`, `face-worker.js` | Ansigtsmåling og tegning | Nej |
-| `server/public/filters/effects-2d.js`, `webgl-effects.js`, `three-filters.js` | Animerede effekter, forvrængning og maling, 3D-filtre | Nej |
-| `server/public/filters/models/` | 3D-modeller med licens (CC BY 4.0; krediteres i README) | Nej |
+| `server/public/filters/effects-2d.js`, `webgl-effects.js`, `cutout-heads.js`, `three-filters.js` | Animerede effekter, forvrængning og maling, talende hoveder, 3D-filtre | Nej |
+| `server/public/filters/models/` | 3D-modeller med licens (krediteres i README) | Nej |
+| `server/public/filters/custom/` | Brugerens egne billeder; ikke i Git. `allFilters()` i `server.js` giver dem id'et `custom:<filnavn>` | Nej |
 | `server/public/vendor/face_landmarker.task` | Googles ansigtsmodel (MediaPipe, Apache 2.0) | Nej |
 | `server/scripts/validate.js`, `smoke.js` | Tjek og smoke-test | Nej |
 | `server/scripts/generate-obs.js` | Skriver OBS-filen ud fra `config.json` | Nej |
@@ -163,9 +164,9 @@ Discord stopper alle videotracks, når `document.hidden` bliver sand (set i logg
 ## Ansigtsfiltre
 
 - Filtre tegnes i overlayet, på en `<canvas>` oven på videoen. Extensionen og videostrømmen er ikke berørt.
-- `@mediapipe/tasks-vision` er **låst til 0.10.21**. Nyere udgaver sender brugsdata til Google. Serverens Content-Security-Policy spærrer desuden for alle eksterne kald fra siderne; fjern den ikke.
+- `@mediapipe/tasks-vision` er **låst til 0.10.21**. Nyere udgaver sender brugsdata til Google. Serverens Content-Security-Policy spærrer desuden for alle eksterne kald fra siderne; fjern den ikke. `blob:` i `connect-src` er lokalt og nødvendigt for teksturer i `.glb`-modeller.
 - Målingen kører i 1–3 workers med indlagt pause, så den ikke tager CPU fra streamen. Tegningen glider mellem målingerne.
-- `effect`, `warp`, `paint` og `model3d` i kataloget vælger, hvilken motor der tegner; `parts` er da kun ikonet. three.js hentes lokalt fra `/vendor/three`, og først når et 3D-filter bruges.
+- `effect`, `warp`, `paint`, `cutout` og `model3d` i kataloget vælger, hvilken motor der tegner; `parts` er da kun ikonet. three.js hentes lokalt fra `/vendor/three`, og først når et 3D-filter bruges.
 - Nyt filter: tilføj det i `catalog.js` (målene står øverst), kopiér filen til `streamdeck/dk.azuria.discordcam.sdPlugin/bin/`, og pak pluginet igen.
 
 ## Windows-appen

@@ -20,6 +20,23 @@ const { createLogger } = require('./lib/logger');
 const { FILTERS } = require('./public/filters/catalog');
 const { version } = require('./package.json');
 
+const CUSTOM_FILTERS_DIR = path.join(__dirname, 'public/filters/custom');
+/** Finder eventuelle egne PNG/WebP-hoveder lagt i server/public/filters/custom/. */
+function allFilters() {
+  const list = FILTERS.map(({ id, name, group }) => ({ id, name, group }));
+  if (!fs.existsSync(CUSTOM_FILTERS_DIR)) return list;
+  for (const name of fs.readdirSync(CUSTOM_FILTERS_DIR).sort()) {
+    if (!/\.(png|webp)$/i.test(name)) continue;
+    const label = name.replace(/\.(png|webp)$/i, '').replace(/[-_]+/g, ' ').trim() || name;
+    list.push({
+      id: `custom:${name}`,
+      name: label[0].toUpperCase() + label.slice(1),
+      group: 'Egne hoveder'
+    });
+  }
+  return list;
+}
+
 const SENDER_GRACE_MS = 5000; // Service workeren må genstarte uden at billedet ryger.
 const HEARTBEAT_MS = 15000;
 const MAX_PARTICIPANTS_PER_SENDER = 32;
@@ -397,7 +414,7 @@ function describe() {
     logging: { level: logging.level, retentionDays: logging.retentionDays },
     layouts: LAYOUTS,
     slotCount: SLOT_COUNT,
-    filters: FILTERS.map(({ id, name, group }) => ({ id, name, group })),
+    filters: allFilters(),
     participants: [...participants.values()].map((p) => ({
       id: p.id,
       name: p.name,
@@ -523,14 +540,15 @@ const panelActions = {
   },
   /** `id` er en deltager eller "all"; `filter` er et filter-id, "random" eller null. */
   'set-filter'(msg) {
-    const known = FILTERS.some((f) => f.id === msg.filter);
+    const catalog = allFilters();
+    const known = catalog.some((f) => f.id === msg.filter);
     if (!known && msg.filter !== 'random' && msg.filter !== null) return;
     const targets = [...participants.values()].filter(
       (p) => p.kind === 'camera' && (msg.id === 'all' || p.id === msg.id)
     );
     if (msg.id === 'all' && !msg.filter) faceFilters.clear();
     // Tilfældigt: bland listen, så alle så vidt muligt får forskellige.
-    const deal = FILTERS.map((f) => f.id).sort(() => Math.random() - 0.5);
+    const deal = catalog.map((f) => f.id).sort(() => Math.random() - 0.5);
     targets.forEach((p, i) => {
       const filter = msg.filter === 'random' ? deal[i % deal.length] : msg.filter;
       if (filter) faceFilters.set(p.key, filter);
@@ -689,7 +707,7 @@ app.use((req, res, next) => {
   res.set(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-      "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; frame-ancestors 'self'"
+      "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self'; frame-ancestors 'self'"
   );
   next();
 });

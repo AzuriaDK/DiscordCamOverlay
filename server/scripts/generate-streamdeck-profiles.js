@@ -68,6 +68,16 @@ const DASHBOARDS = [
           filter('none'),
           key('panic')
         ]
+      },
+      {
+        keys: [
+          ...people(16),
+          ...['toaster', 'potato', 'toast', 'banana', 'pizza', 'frog', 'duck', 'tv'].map((head) => filter(`head-${head}`)),
+          ...['3d-raccoon', '3d-robot', '3d-frog', '3d-duck', '3d-cat'].map(filter),
+          filter('random'),
+          filter('none'),
+          key('panic')
+        ]
       }
     ]
   },

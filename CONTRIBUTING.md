@@ -26,14 +26,15 @@ Første gang du pusher, åbner Git browseren, så du kan logge ind. Repoet er of
 
 ### Har du allerede en mappe med din egen udgave?
 
-Arbejd videre i den nye mappe, ikke i den gamle. Version 0.8.0 ligger allerede i repoet, og der er rettet ting, som din gamle mappe ikke har:
+**Arbejd videre i den nye mappe, ikke i den gamle.** Version 0.9.0 ligger allerede i repoet. Både 0.8.0 og 0.9.0 blev bygget på en gammel kopi, så de samme fejl kom med igen. De er rettet her, men ikke i din gamle mappe:
 
-- 3D-brillerne og klovnehatten blev aldrig vist. Fejlen er rettet i `three-filters.js`.
+- 3D-filtre med hentede modeller (briller, klovnehat og vaskebjørn) blev aldrig vist. Rettet i `getModel()` i `three-filters.js`.
+- Vaskebjørnen var hvid, fordi serverens sikkerhedsregel spærrede for teksturerne. Rettet i `server.js`.
 - Electron er opdateret fra 35.7.5 til 45.8.2 i `desktop/package.json`.
-- Stream Deck-pluginet har fået version 0.8.0.0 og er pakket igen.
+- Stream Deck-pluginet stod stadig som version 0.7.0.0. Det følger nu appens version.
 - `start.bat`, `start.sh` og generatoren til Stream Deck-dashboards kender de nye filtre.
 
-Har du lavet noget **efter** 0.8.0, så kopiér kun de filer over, du selv har ændret. Kør derefter `git diff`, og tjek, at du ikke fjerner rettelserne ovenfor.
+Har du lavet noget **efter** 0.9.0, så kopiér kun de filer over, du selv har ændret. Kør derefter `git diff`, og tjek, at du ikke fjerner rettelserne ovenfor.
 
 ## Hver gang du laver noget nyt
 
@@ -103,9 +104,9 @@ Gør dette, når ændringerne er godkendt og ligger på `main`.
 
 ```
 cd server
-npm version 0.8.1 --no-git-tag-version
+npm version 0.9.1 --no-git-tag-version
 cd ../desktop
-npm version 0.8.1 --no-git-tag-version
+npm version 0.9.1 --no-git-tag-version
 ```
 
 2. Hent `main` igen, og byg på Windows:
@@ -119,7 +120,7 @@ npm run build
 ```
 
 3. Installationsfilen ligger i `desktop/dist`. Prøv den.
-4. Gå til **Releases → Draft a new release** på GitHub. Lav tagget `v0.8.1` på `main`, vedhæft `.exe`-filen, og skriv, hvad der er nyt.
+4. Gå til **Releases → Draft a new release** på GitHub. Lav tagget `v0.9.1` på `main`, vedhæft `.exe`-filen, og skriv, hvad der er nyt.
 
 Byg altid fra `main`, så installationsfilen svarer til koden i repoet.
 
