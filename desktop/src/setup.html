@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>Opsætning – Discord Cam Overlay</title>
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body data-capturing="0" data-online="0">
+    <main class="page">
+      <section id="error-banner" class="banner banner--error" role="alert" hidden></section>
+      <section id="feedback-banner" class="banner banner--ok" role="status" hidden></section>
+
+      <div class="grid">
+        <div class="col">
+          <section class="card">
+            <div class="card__head">
+              <h2>Capture &amp; Discord-kilder</h2>
+              <span id="capture-badge" class="badge">Pause</span>
+            </div>
+            <p class="hint">
+              Log ind på Discord under fanen <strong>Discord</strong>, gå ind i et opkald, og slå capture til.
+              Ingen Chrome-extension er nødvendig – alt er indbygget i programmet.
+            </p>
+            <p class="hint hint--small">
+              <strong>Vigtigt for at alle kameraer bliver stående:</strong> Vælg <strong>Gittervisning (Grid)</strong>
+              øverst til højre i opkaldet i Discord (og klik ikke på et enkelt kamera til Fokusvisning). I Fokus- og
+              chat-visning slukker Discord selv for video fra deltagere, der ikke taler.
+            </p>
+            <div class="row">
+              <button id="capture-toggle" class="btn btn--primary" type="button">Start capture</button>
+              <button id="open-discord-tab" class="btn btn--ghost" type="button">Gå til Discord</button>
+              <button id="open-panel-tab" class="btn btn--ghost" type="button">Åbn Kontrolpanel</button>
+            </div>
+            <div class="toggles">
+              <label class="toggle">
+                <span>Medtag eget kamera</span>
+                <input id="toggle-self" type="checkbox" class="switch" />
+              </label>
+              <label class="toggle">
+                <span>Medtag skærmdelinger</span>
+                <input id="toggle-screens" type="checkbox" class="switch" />
+              </label>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Fundne videoer i Discord <span id="video-count" class="count-pill">0</span></h2>
+            </div>
+            <p id="video-empty" class="empty">
+              Ingen videoer fundet endnu. Åbn et Discord-opkald under fanen Discord for at se kameraer her.
+            </p>
+            <ul id="video-list" class="video-list"></ul>
+          </section>
+        </div>
+
+        <div class="col">
+          <section class="card">
+            <div class="card__head">
+              <h2>OBS Studio</h2>
+            </div>
+            <p class="hint">
+              Installér færdige scener direkte i OBS Studio, eller kopiér overlay-URL'erne til Browser Sources / Custom Browser Docks.
+            </p>
+            <div class="row">
+              <button id="install-obs" class="btn btn--primary" type="button">Installér scener i OBS</button>
+              <button id="reveal-obs" class="btn btn--ghost" type="button">Vis scenefil i Stifinder</button>
+            </div>
+            <div class="url-list" id="quick-urls"></div>
+          </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Elgato Stream Deck (XL &amp; +)</h2>
+            </div>
+            <p class="hint">
+              Styr deltagere, layouts, Følg taleren og PANIK direkte fra din Stream Deck (kræver Stream Deck-appen 7.1+).
+            </p>
+            <div class="row">
+              <button id="sd-plugin" class="btn btn--primary" type="button">Installér Stream Deck-plugin</button>
+              <button id="sd-xl" class="btn btn--ghost" type="button">Importér XL-profil</button>
+              <button id="sd-plus" class="btn btn--ghost" type="button">Importér +-profil</button>
+              <button id="sd-folder" class="btn btn--ghost" type="button">Åbn mappe</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Program &amp; server</h2>
+              <span id="server-url-badge" class="mono">http://127.0.0.1:3030</span>
+            </div>
+            <div class="toggles">
+              <label class="toggle">
+                <span>Start automatisk med Windows</span>
+                <input id="toggle-autostart" type="checkbox" class="switch" />
+              </label>
+              <label class="toggle">
+                <span>Minimer til proceslinjen ved lukning</span>
+                <input id="toggle-tray" type="checkbox" class="switch" />
+              </label>
+            </div>
+            <p class="hint hint--small">
+              Tip: Under en stream bør vinduet blot ligge bag andre vinduer (ikke skjult til proceslinjen),
+              så Discord aldrig sætter deltagernes kameraer på pause.
+            </p>
+            <div class="row">
+              <button id="open-config" class="btn btn--ghost" type="button">Åbn config.json</button>
+              <button id="open-logs" class="btn btn--ghost" type="button">Åbn logmappe</button>
+              <button id="restart-server" class="btn btn--ghost" type="button">Genstart server</button>
+              <button id="open-browser-panel" class="btn btn--ghost" type="button">Åbn panel i browser</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <template id="video-template">
+      <li class="video-item" data-status="">
+        <div class="video-item__head">
+          <span class="dot" data-role="speaking"></span>
+          <strong class="video-item__name" data-field="name"></strong>
+          <span class="video-item__status" data-field="status"></span>
+        </div>
+        <p class="video-item__meta" data-field="meta"></p>
+        <p class="video-item__reason" data-field="reason"></p>
+      </li>
+    </template>
+
+    <script src="setup.js"></script>
+  </body>
+</html>

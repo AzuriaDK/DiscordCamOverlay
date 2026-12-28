@@ -140,6 +140,10 @@
     for (const input of document.querySelectorAll('[data-setting]')) {
       input.checked = settings[input.dataset.setting];
     }
+    const opacity = Number.isFinite(settings.opacity) ? settings.opacity : 100;
+    const slider = $('opacity-slider');
+    if (slider && document.activeElement !== slider) slider.value = String(opacity);
+    setText($('opacity-value'), `${opacity}%`);
   }
 
   function renderLogging() {
@@ -267,6 +271,14 @@
   for (const input of document.querySelectorAll('[data-setting]')) {
     input.addEventListener('change', () => {
       socket.send({ type: 'set-setting', name: input.dataset.setting, value: input.checked });
+    });
+  }
+  const opacitySlider = $('opacity-slider');
+  if (opacitySlider) {
+    opacitySlider.addEventListener('input', () => {
+      const value = Number(opacitySlider.value);
+      setText($('opacity-value'), `${value}%`);
+      socket.send({ type: 'set-setting', name: 'opacity', value });
     });
   }
   $('log-level-select').addEventListener('change', (event) => {

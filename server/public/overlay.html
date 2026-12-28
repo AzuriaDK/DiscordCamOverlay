@@ -10,6 +10,17 @@
   <body data-mode="grid" data-layout="bottom-row" data-connection="offline">
     <main id="stage" class="stage" aria-label="Deltagere"></main>
 
+    <div id="edit-box" class="edit-box" aria-hidden="true" hidden>
+      <div class="edit-box__bar">
+        <span id="edit-info" class="edit-box__info">100%</span>
+        <button id="edit-reset" class="edit-box__btn" type="button">Nulstil</button>
+      </div>
+      <span class="edit-box__handle" data-handle="nw"></span>
+      <span class="edit-box__handle" data-handle="ne"></span>
+      <span class="edit-box__handle" data-handle="sw"></span>
+      <span class="edit-box__handle" data-handle="se"></span>
+    </div>
+
     <template id="tile-template">
       <figure class="tile is-empty" data-index="" data-slot="" data-participant-id="" data-source="" data-kind="">
         <video class="tile__video" data-role="video" autoplay muted playsinline disablepictureinpicture></video>

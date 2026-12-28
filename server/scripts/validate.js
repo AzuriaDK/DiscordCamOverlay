@@ -33,7 +33,7 @@ function jsFiles(dir) {
 const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 console.log('Syntaks');
-for (const file of [...jsFiles('server'), ...jsFiles('extension'), ...jsFiles('streamdeck')]) {
+for (const file of [...jsFiles('server'), ...jsFiles('extension'), ...jsFiles('streamdeck'), ...jsFiles('desktop/src')]) {
   check(file, () => execFileSync(process.execPath, ['--check', path.join(ROOT, file)], { stdio: 'pipe' }));
 }
 

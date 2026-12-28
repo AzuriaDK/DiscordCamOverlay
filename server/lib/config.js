@@ -45,6 +45,7 @@ function normalize(raw) {
   const s = isObject(src.settings) ? src.settings : {};
   const l = isObject(src.logging) ? src.logging : {};
   const port = Number(src.port);
+  const opacity = Number(s.opacity);
   const participants = {};
   const usedSlots = new Set();
 
@@ -65,6 +66,7 @@ function normalize(raw) {
       showLabels: bool(s.showLabels, true),
       showSpeakerFrame: bool(s.showSpeakerFrame, true),
       followSpeaker: bool(s.followSpeaker, false),
+      opacity: Number.isFinite(opacity) ? Math.min(100, Math.max(10, Math.round(opacity))) : 100,
       panic: bool(s.panic, false)
     },
     logging: {

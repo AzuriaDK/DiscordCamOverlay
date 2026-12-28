@@ -17,7 +17,7 @@
   const MUTATION_DEBOUNCE_MS = 250;
   const SPEAKING_MS = 200;
   const KEEPALIVE_MS = 20000;
-  const MISSING_GRACE_MS = 1500; // Discord genskaber <video> ved layoutskift.
+  const MISSING_GRACE_MS = 4000; // Discord genskaber/skjuler <video> ved layoutskift.
   const NAME_WAIT_MS = 2500; // Så længe ventes på et navn, før fallback bruges.
   const RENAME_MS = 3000;
   const MIN_WIDTH = 100;
@@ -404,13 +404,23 @@
       const accepted = entries.filter((e) => !e.reason);
       for (const source of [...sources.values()]) {
         if (seen.has(source.track.id)) continue;
-        source.missingSince ||= now;
         const replaced = accepted.some(
           (e) => e.who && e.who === source.who && e.kind === source.kind
         );
         const gone = rejected.has(source.track.id) || source.track.readyState !== 'live';
-        if (gone || replaced || now - source.missingSince > MISSING_GRACE_MS) {
-          removeSource(source, gone ? 'filtreret-eller-stoppet' : replaced ? 'erstattet' : 'væk-fra-siden');
+        if (gone || replaced) {
+          removeSource(source, gone ? 'filtreret-eller-stoppet' : 'erstattet');
+          continue;
+        }
+        // Så længe Discord stadig leverer live, ikke-mutet video på tracket, beholder vi
+        // kilden – også selv om Discord midlertidigt har fjernet <video> fra DOM'en.
+        if (!source.track.muted) {
+          source.missingSince = 0;
+          continue;
+        }
+        source.missingSince ||= now;
+        if (now - source.missingSince > MISSING_GRACE_MS) {
+          removeSource(source, 'væk-fra-siden');
         }
       }
       for (const entry of accepted) {

@@ -34,7 +34,8 @@ const SETTING_TYPES = {
   autoApprove: (v) => typeof v === 'boolean',
   showLabels: (v) => typeof v === 'boolean',
   showSpeakerFrame: (v) => typeof v === 'boolean',
-  followSpeaker: (v) => typeof v === 'boolean'
+  followSpeaker: (v) => typeof v === 'boolean',
+  opacity: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 10 && v <= 100
 };
 
 const config = load();
@@ -111,6 +112,8 @@ const senders = new Map();
 const participants = new Map();
 /** Godkendelse og slot pr. nøgle for alt, der IKKE skal gemmes på disk (mock/uden navn). */
 const volatileRecords = new Map();
+/** Nøgler, brugeren bevidst har skjult i denne session (overtrumfes ikke af autoApprove). */
+const manuallyHidden = new Set();
 /** `${overlayId}|${participantId}` -> epoch; hæves når et overlay beder om en frisk forbindelse. */
 const epochs = new Map();
 /** Nøglen på den person, der vises stort i layoutet "spotlight". */
@@ -179,7 +182,14 @@ function dropDisconnectedTwin(p) {
 }
 
 function ensureRecord(p, previous, suggestedSlot) {
-  if (findRecord(p.key)) return;
+  const existing = findRecord(p.key);
+  if (existing) {
+    if (!existing.approved && settings.autoApprove && !manuallyHidden.has(p.key)) {
+      existing.approved = true;
+      if (isPersistent(p)) config.save();
+    }
+    return;
+  }
   const record = previous
     ? { ...previous, name: p.name }
     : { name: p.name, approved: settings.autoApprove, slot: null };
@@ -314,6 +324,7 @@ function sync() {
         layout: settings.layout,
         showLabels: settings.showLabels,
         showSpeakerFrame: settings.showSpeakerFrame,
+        opacity: settings.opacity,
         panic: settings.panic
       },
       slotCapacity: slotCapacity(),
@@ -494,8 +505,11 @@ const panelActions = {
   'set-approved'(msg) {
     const p = participants.get(msg.id);
     if (!p) return;
-    recordOf(p).approved = msg.approved === true;
-    log.info('godkendelse', { name: p.name, approved: recordOf(p).approved });
+    const approved = msg.approved === true;
+    recordOf(p).approved = approved;
+    if (approved) manuallyHidden.delete(p.key);
+    else manuallyHidden.add(p.key);
+    log.info('godkendelse', { name: p.name, approved });
   },
   /** Vælg selv, hvem der er stor. Et manuelt valg slår "Følg taleren" fra. */
   'set-featured'(msg) {
@@ -503,6 +517,7 @@ const panelActions = {
     settings.followSpeaker = false;
     if (!p) return setFeatured(null, 'manuelt');
     recordOf(p).approved = true;
+    manuallyHidden.delete(p.key);
     settings.layout = 'spotlight';
     setFeatured(p.key, 'manuelt');
   },
@@ -525,7 +540,10 @@ const panelActions = {
   },
   'approve-all'() {
     const hidden = [...participants.values()].filter((p) => !recordOf(p).approved);
-    for (const p of hidden) recordOf(p).approved = true;
+    for (const p of hidden) {
+      recordOf(p).approved = true;
+      manuallyHidden.delete(p.key);
+    }
     log.info('godkend-alle', { names: hidden.map((p) => p.name) });
   },
   'set-slot'(msg) {
@@ -539,8 +557,12 @@ const panelActions = {
   },
   'set-setting'(msg) {
     if (!Object.hasOwn(SETTING_TYPES, msg.name) || !SETTING_TYPES[msg.name](msg.value)) return;
-    settings[msg.name] = msg.value;
+    settings[msg.name] = msg.name === 'opacity' ? Math.round(msg.value) : msg.value;
     if (msg.name === 'followSpeaker' && msg.value) settings.layout = 'spotlight';
+    if (msg.name === 'autoApprove' && msg.value) {
+      manuallyHidden.clear();
+      for (const p of participants.values()) recordOf(p).approved = true;
+    }
     log.info('indstilling', { name: msg.name, value: msg.value });
   },
   'set-logging'(msg) {

@@ -16,6 +16,11 @@
   const flag = (name) => (['0', '1'].includes(params.get(name)) ? params.get(name) : null);
   const labelsOverride = flag('labels');
   const borderOverride = flag('border');
+  const opacityParam = Number(params.get('opacity'));
+  const opacityOverride =
+    params.has('opacity') && Number.isFinite(opacityParam) && opacityParam >= 10 && opacityParam <= 100
+      ? Math.round(opacityParam)
+      : null;
   /** ?mode=slots&count=12 låser antallet af pladser; ellers bestemmer serveren. */
   const countParam = Number(params.get('count'));
   const fixedCount =
@@ -131,8 +136,9 @@
     const heights = {};
     for (const tile of [...slotTiles.values(), ...gridTiles.values()]) {
       if (!tile.participantId || tile.el.hidden) continue;
+      const rectHeight = tile.el.getBoundingClientRect().height || tile.el.offsetHeight;
       // Ansigtet skal være tydeligt nok til at finde, også på et lille felt.
-      const pixels = Math.max(tile.el.offsetHeight * devicePixelRatio, tile.hasFilter ? 360 : 0);
+      const pixels = Math.max(rectHeight * devicePixelRatio, tile.hasFilter ? 360 : 0);
       heights[tile.participantId] = HEIGHTS.find((h) => h >= pixels) || HEIGHTS.at(-1);
     }
     const json = JSON.stringify(heights);
@@ -178,13 +184,275 @@
 
   function render(state) {
     const { settings, participants } = state;
+    const layoutChanged = body.dataset.layout !== settings.layout;
     body.dataset.layout = settings.layout;
     body.dataset.panic = settings.panic ? '1' : '0';
     body.dataset.labels = labelsOverride ?? (settings.showLabels ? '1' : '0');
     body.dataset.border = borderOverride ?? (settings.showSpeakerFrame ? '1' : '0');
+    const opacity = opacityOverride ?? (Number.isFinite(settings.opacity) ? settings.opacity : 100);
+    stage.style.setProperty('--overlay-opacity', String(Math.min(100, Math.max(10, opacity)) / 100));
     if (mode === 'grid') renderGrid(participants, settings.layout);
     else renderSlots(participants, settings.layout, fixedCount || state.slotCapacity);
+    if (layoutChanged) loadTransform(settings.layout);
+    updateEditBox();
     reportHeights();
+  }
+
+  // --- Interaktiv flyt & resize (OBS "Interager") -----------------------------
+
+  const MIN_SCALE = 0.25;
+  const MAX_SCALE = 2.5;
+  const IDLE_HIDE_MS = 2000;
+  const editBox = document.getElementById('edit-box');
+  const editInfo = document.getElementById('edit-info');
+  const editReset = document.getElementById('edit-reset');
+  const canEdit = mode !== 'slot' && Boolean(editBox);
+
+  let transform = { x: 0, y: 0, scale: 1 };
+  let activeLayout = 'bottom-row';
+  let idleTimer = null;
+  let drag = null;
+
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  const storageKey = (layout) => `dwo-transform:${mode}:${layout}`;
+
+  function applyTransform() {
+    stage.style.setProperty('--pos-x', `${Math.round(transform.x)}px`);
+    stage.style.setProperty('--pos-y', `${Math.round(transform.y)}px`);
+    stage.style.setProperty('--scale', String(Math.round(transform.scale * 1000) / 1000));
+    if (editInfo) {
+      const pct = Math.round(transform.scale * 100);
+      editInfo.textContent = `${pct}% · Træk for at flytte`;
+    }
+    updateEditBox();
+  }
+
+  function saveTransform() {
+    if (!canEdit) return;
+    try {
+      const isDefault =
+        Math.abs(transform.x) < 1 && Math.abs(transform.y) < 1 && Math.abs(transform.scale - 1) < 0.005;
+      if (isDefault) localStorage.removeItem(storageKey(activeLayout));
+      else localStorage.setItem(storageKey(activeLayout), JSON.stringify(transform));
+    } catch {
+      // ignorer storage-fejl
+    }
+  }
+
+  function loadTransform(layout) {
+    activeLayout = layout;
+    transform = { x: 0, y: 0, scale: 1 };
+    if (canEdit) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey(layout)) || 'null');
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && Number.isFinite(saved.scale)) {
+          transform = {
+            x: saved.x,
+            y: saved.y,
+            scale: clamp(saved.scale, MIN_SCALE, MAX_SCALE)
+          };
+        }
+      } catch {
+        // brug standard
+      }
+    }
+    applyTransform();
+  }
+
+  function visibleBounds() {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const tile of [...slotTiles.values(), ...gridTiles.values()]) {
+      if (!tile.participantId || tile.el.hidden || tile.el.classList.contains('is-leaving')) continue;
+      const r = tile.el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    return left < right && top < bottom ? { left, top, right, bottom, width: right - left, height: bottom - top } : null;
+  }
+
+  /** #stage's u-transformerede top-left i viewporten (bruges til forankret skalering). */
+  function stageOrigin() {
+    const r = stage.getBoundingClientRect();
+    return { left: r.left - transform.x, top: r.top - transform.y };
+  }
+
+  function updateEditBox() {
+    if (!canEdit) return;
+    const bounds = visibleBounds();
+    if (!bounds) {
+      editBox.hidden = true;
+      return;
+    }
+    const pad = 6;
+    const left = bounds.left - pad;
+    const top = bounds.top - pad;
+    editBox.hidden = false;
+    editBox.style.left = `${left}px`;
+    editBox.style.top = `${top}px`;
+    editBox.style.width = `${bounds.width + pad * 2}px`;
+    editBox.style.height = `${bounds.height + pad * 2}px`;
+    editBox.classList.toggle('is-near-top', top < 48);
+  }
+
+  function showInteractChrome() {
+    if (!canEdit) return;
+    updateEditBox();
+    body.classList.add('is-interacting');
+    clearTimeout(idleTimer);
+    if (!drag) {
+      idleTimer = setTimeout(() => body.classList.remove('is-interacting'), IDLE_HIDE_MS);
+    }
+  }
+
+  function hideInteractChrome() {
+    if (drag) return;
+    clearTimeout(idleTimer);
+    body.classList.remove('is-interacting');
+  }
+
+  function scaleAround(anchorX, anchorY, nextScale) {
+    const s0 = transform.scale;
+    const s1 = clamp(nextScale, MIN_SCALE, MAX_SCALE);
+    if (Math.abs(s1 - s0) < 0.0005) return;
+    const origin = stageOrigin();
+    const ratio = s1 / s0;
+    transform = {
+      x: anchorX - origin.left - ratio * (anchorX - origin.left - transform.x),
+      y: anchorY - origin.top - ratio * (anchorY - origin.top - transform.y),
+      scale: s1
+    };
+    applyTransform();
+  }
+
+  function resetTransform() {
+    transform = { x: 0, y: 0, scale: 1 };
+    applyTransform();
+    saveTransform();
+    reportHeights();
+  }
+
+  if (canEdit) {
+    window.addEventListener('pointermove', (event) => {
+      if (drag) {
+        if (drag.type === 'move') {
+          transform = {
+            x: drag.startX + (event.clientX - drag.pointerX),
+            y: drag.startY + (event.clientY - drag.pointerY),
+            scale: drag.startScale
+          };
+          applyTransform();
+        } else if (drag.type === 'resize') {
+          const dx = event.clientX - drag.anchorX;
+          const dy = event.clientY - drag.anchorY;
+          const dist = Math.hypot(dx, dy);
+          const factor = drag.startDist > 10 ? dist / drag.startDist : 1;
+          const nextScale = clamp(drag.startScale * factor, MIN_SCALE, MAX_SCALE);
+          const ratio = nextScale / drag.startScale;
+          transform = {
+            x: drag.anchorX - drag.originLeft - ratio * (drag.anchorX - drag.originLeft - drag.startX),
+            y: drag.anchorY - drag.originTop - ratio * (drag.anchorY - drag.originTop - drag.startY),
+            scale: nextScale
+          };
+          applyTransform();
+        }
+        return;
+      }
+      showInteractChrome();
+    });
+
+    editBox.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('.edit-box__bar')) return;
+      const bounds = visibleBounds();
+      if (!bounds) return;
+      event.preventDefault();
+      const handle = event.target.closest('[data-handle]')?.dataset.handle || null;
+      const origin = stageOrigin();
+      if (handle) {
+        const anchorX = handle.includes('w') ? bounds.right : bounds.left;
+        const anchorY = handle.includes('n') ? bounds.bottom : bounds.top;
+        drag = {
+          type: 'resize',
+          anchorX,
+          anchorY,
+          originLeft: origin.left,
+          originTop: origin.top,
+          startX: transform.x,
+          startY: transform.y,
+          startScale: transform.scale,
+          startDist: Math.hypot(event.clientX - anchorX, event.clientY - anchorY)
+        };
+      } else {
+        drag = {
+          type: 'move',
+          pointerX: event.clientX,
+          pointerY: event.clientY,
+          startX: transform.x,
+          startY: transform.y,
+          startScale: transform.scale
+        };
+      }
+      body.classList.add('is-dragging');
+      clearTimeout(idleTimer);
+      editBox.setPointerCapture?.(event.pointerId);
+    });
+
+    const endDrag = () => {
+      if (!drag) return;
+      drag = null;
+      body.classList.remove('is-dragging');
+      saveTransform();
+      reportHeights();
+      showInteractChrome();
+    };
+
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    document.addEventListener('pointerleave', hideInteractChrome);
+    window.addEventListener('blur', hideInteractChrome);
+
+    editBox.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        showInteractChrome();
+        const factor = event.deltaY < 0 ? 1.06 : 1 / 1.06;
+        scaleAround(event.clientX, event.clientY, transform.scale * factor);
+        saveTransform();
+        reportHeights();
+      },
+      { passive: false }
+    );
+
+    editBox.addEventListener('dblclick', (event) => {
+      if (event.target.closest('.edit-box__bar')) return;
+      resetTransform();
+    });
+
+    editReset?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      resetTransform();
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (!body.classList.contains('is-interacting')) return;
+      const step = event.shiftKey ? 10 : 1;
+      if (event.key === 'ArrowLeft') transform.x -= step;
+      else if (event.key === 'ArrowRight') transform.x += step;
+      else if (event.key === 'ArrowUp') transform.y -= step;
+      else if (event.key === 'ArrowDown') transform.y += step;
+      else if (event.key === '0' || event.key === 'r' || event.key === 'R') return resetTransform();
+      else return;
+      event.preventDefault();
+      applyTransform();
+      saveTransform();
+      showInteractChrome();
+    });
   }
 
   if (mode !== 'grid') {
@@ -250,7 +518,11 @@
     }
   });
 
-  addEventListener('resize', reportHeights);
+  addEventListener('resize', () => {
+    updateEditBox();
+    reportHeights();
+  });
   socket.logPageErrors();
+  loadTransform(current.settings.layout);
   render(current);
 })();

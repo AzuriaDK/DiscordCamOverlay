@@ -1,0 +1,79 @@
+{
+  "name": "discord-cam-overlay-desktop",
+  "productName": "Discord Cam Overlay",
+  "version": "0.7.1",
+  "description": "Samlet desktop-app til Discord Web -> OBS Studio webcam-overlay (server, Discord, kontrolpanel, OBS og Stream Deck)",
+  "private": true,
+  "main": "src/main.js",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "author": "AzuriaDK",
+  "scripts": {
+    "start": "electron .",
+    "build": "npm ci --omit=dev --prefix ../server && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dk.azuria.discordcamoverlay",
+    "productName": "Discord Cam Overlay",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../server",
+        "to": "server",
+        "filter": [
+          "**/*",
+          "!config.json",
+          "!logs/**",
+          "!scripts/**",
+          "!config.invalid-*.json"
+        ]
+      },
+      {
+        "from": "../server/node_modules",
+        "to": "server/node_modules"
+      },
+      {
+        "from": "../extension",
+        "to": "extension",
+        "filter": [
+          "content.js",
+          "rtc-sender.js"
+        ]
+      },
+      {
+        "from": "../obs",
+        "to": "obs"
+      },
+      {
+        "from": "../streamdeck",
+        "to": "streamdeck",
+        "filter": [
+          "*.streamDeckPlugin",
+          "*.streamDeckProfile"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Discord-Cam-Overlay-Setup-${version}.${ext}"
+    },
+    "publish": null
+  }
+}

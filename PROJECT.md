@@ -35,6 +35,10 @@ Videoen passerer aldrig serveren. Der oprettes én `RTCPeerConnection` pr. (over
 | Fil | Ansvar | UI-agent |
 |---|---|---|
 | `start-discord.bat` | Starter Chrome, så et dækket Discord-vindue ikke sættes på pause | Nej |
+| `desktop/src/main.js` | Windows-appen (Electron): vinduer, faner, tray, opsætning | Nej |
+| `desktop/src/discord-bridge.js`, `preload-discord.js` | Erstatter `background.js` i appen og kører `extension/content.js` uændret | Nej |
+| `desktop/src/server-runner.js` | Starter og stopper `server/server.js` | Nej |
+| `desktop/src/setup.*`, `topbar.*` | Appens egne sider | **Ja** (kun HTML/CSS) |
 | `server/server.js` | HTTP, adgangskontrol, register, synlighed, signalering | Nej |
 | `server/lib/config.js` | Indlæser, validerer og gemmer `config.json` | Nej |
 | `server/lib/logger.js` | Debug-log til disk med retention | Nej |
@@ -160,6 +164,14 @@ Discord stopper alle videotracks, når `document.hidden` bliver sand (set i logg
 - `@mediapipe/tasks-vision` er **låst til 0.10.21**. Nyere udgaver sender brugsdata til Google. Serverens Content-Security-Policy spærrer desuden for alle eksterne kald fra siderne; fjern den ikke.
 - Målingen kører i 1–3 workers med indlagt pause, så den ikke tager CPU fra streamen. Tegningen glider mellem målingerne.
 - Nyt filter: tilføj det i `catalog.js` (målene står øverst), kopiér filen til `streamdeck/dk.azuria.discordcam.sdPlugin/bin/`, og pak pluginet igen.
+
+## Windows-appen
+
+- `desktop/` genbruger `server/`, `extension/content.js` og `rtc-sender.js` direkte. Ret dem ét sted; appen får ændringen ved næste build.
+- Config og log ligger i appens brugermappe, ikke i `server/`.
+- **Hold Electron opdateret.** Appen er en browser, der er logget ind på Discord, så en forældet udgave har kendte sikkerhedshuller. `package.json` bruger 45.8.2.
+- `content.js` beholder en kilde, så længe tracket er levende, selv om Discord kortvarigt fjerner `<video>`.
+- Slås Auto-godkend til, godkendes alle, der er til stede. Personer, der er skjult manuelt, forbliver kun skjult, til serveren genstartes.
 
 ## Skift til LAN-IP
 

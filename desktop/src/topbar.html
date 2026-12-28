@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <title>Discord Cam Overlay</title>
+    <link rel="stylesheet" href="topbar.css" />
+  </head>
+  <body data-capturing="0" data-panic="0" data-online="0">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="14" height="14" rx="3" />
+            <path d="m16 10 6-3v10l-6-3" />
+          </svg>
+        </span>
+        <span class="brand__title">Discord Cam Overlay</span>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Visning">
+        <button class="tab is-active" type="button" role="tab" data-tab="discord" aria-selected="true">Discord</button>
+        <button class="tab" type="button" role="tab" data-tab="panel" aria-selected="false">
+          Kontrolpanel <span id="tab-count" class="pill" hidden>0</span>
+        </button>
+        <button class="tab" type="button" role="tab" data-tab="split" aria-selected="false">Delt visning</button>
+        <button class="tab" type="button" role="tab" data-tab="setup" aria-selected="false">Opsætning</button>
+      </nav>
+
+      <div class="actions">
+        <span id="server-pill" class="status" title="Lokal overlay-server">Forbinder…</span>
+        <button id="reload-discord" class="icon-btn" type="button" title="Genindlæs Discord-siden" aria-label="Genindlæs Discord">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+        <button id="capture-btn" class="btn btn--capture" type="button" aria-pressed="false">Start capture</button>
+        <button id="panic-btn" class="btn btn--panic" type="button" aria-pressed="false">PANIK</button>
+      </div>
+    </header>
+    <script src="topbar.js"></script>
+  </body>
+</html>

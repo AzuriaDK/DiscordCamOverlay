@@ -2,6 +2,23 @@
 
 Viser deltagernes webcams fra et Discord Web-opkald som rene video-overlays i OBS Studio. Alt kører lokalt. Der bruges ingen bot, ingen token og ingen lyd.
 
+## Windows-appen (anbefales)
+
+Alt er samlet i ét program: server, Discord, kontrolpanel og opsætning af OBS og Stream Deck. Du behøver hverken Node.js, Chrome eller extensionen.
+
+1. Hent `Discord-Cam-Overlay-Setup-….exe` under [Releases](https://github.com/AzuriaDK/DiscordCamOverlay/releases), og installér. Windows advarer, fordi programmet ikke er signeret.
+2. Luk et eventuelt gammelt `start.bat`-vindue først; begge bruger port 3030.
+3. Log ind på Discord i appen, gå ind i opkaldet, vælg **gittervisning**, og tryk **Start capture**.
+4. Installér OBS-scener og Stream Deck-plugin under fanen **Opsætning**.
+
+Appen har sine egne indstillinger. Vil du have dine gemte godkendelser og slots med, så luk appen, og kopiér `server/config.json` til dens datamappe (**Opsætning → åbn config** viser, hvor den ligger).
+
+**Flyt og skalér i OBS:** Højreklik på overlay-kilden → *Interager*. Træk i kameraerne for at flytte dem og i hjørnerne for at skalere. Gemmes pr. layout.
+
+Byg selv en ny installationsfil på Windows: `cd desktop`, `npm install`, `npm run build`. Resultatet ligger i `desktop/dist`.
+
+## Uden appen: server og browser-extension
+
 Kræver Node.js 18+, Chrome/Edge/Brave 116+ og OBS Studio 30+.
 
 ## Kom i gang
