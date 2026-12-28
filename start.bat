@@ -8,7 +8,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules\@mediapipe\tasks-vision (
+set "MANGLER="
+if not exist node_modules\@mediapipe\tasks-vision set "MANGLER=1"
+if not exist node_modules\three set "MANGLER=1"
+if defined MANGLER (
   echo Installerer pakker. Det sker kun foerste gang og efter stoerre opdateringer ...
   call npm install --no-fund --no-audit
   if errorlevel 1 (

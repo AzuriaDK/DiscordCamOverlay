@@ -1,7 +1,7 @@
 {
   "name": "discord-cam-overlay-desktop",
   "productName": "Discord Cam Overlay",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Samlet desktop-app til Discord Web -> OBS Studio webcam-overlay (server, Discord, kontrolpanel, OBS og Stream Deck)",
   "private": true,
   "main": "src/main.js",

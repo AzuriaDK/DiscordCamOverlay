@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * Lægger ansigtsfiltre oven på video. Kender intet til felter eller server:
+ * Lægger ansigtsfiltre oven på video (2D SVG/PNG, animerede effekter, WebGL-forvrængning,
+ * ansigtsmaling på 478-punkts mesh og 3D Three.js-modeller). Kender intet til felter eller server:
  *   const filters = new DWO.FaceFilters({ log });
  *   filters.set(canvas, video, 'dog');   // null fjerner filteret
  *
@@ -23,19 +24,24 @@
   /** Punkt-numre i MediaPipes ansigtsmodel. */
   const P = { brow: 10, chin: 152, nose: 4, left: 234, right: 454, eyeL: 33, eyeR: 263, lipTop: 13, lipBottom: 14 };
 
-  const images = new Map(); // filter-id -> [{ part, image }]
+  const images = new Map(); // filter-id -> Promise<[{ part, image }]>
 
   async function loadFilter(id) {
     const filter = DWO.FILTERS.find((f) => f.id === id);
-    if (!filter) return [];
+    if (!filter || !filter.parts) return [];
+    const drawable = filter.parts.filter((part) => !part.previewOnly && (part.src || part.body));
     return Promise.all(
-      filter.parts.map(async (part) => {
+      drawable.map(async (part) => {
         const [x, y, w, h] = part.box;
         const image = new Image();
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * PIXELS_PER_UNIT}" height="${h * PIXELS_PER_UNIT}" viewBox="${x} ${y} ${w} ${h}">${part.body}</svg>`;
-        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        if (part.src) {
+          image.src = part.src;
+        } else {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * PIXELS_PER_UNIT}" height="${h * PIXELS_PER_UNIT}" viewBox="${x} ${y} ${w} ${h}">${part.body}</svg>`;
+          image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        }
         await image.decode();
-        return { part, image: await createImageBitmap(image) }; // Tegnes som SVG kun denne ene gang.
+        return { part, image: await createImageBitmap(image) }; // Rasteriseres kun denne ene gang.
       })
     );
   }
@@ -73,6 +79,12 @@
     }
   }
 
+  function glidePoints(current, target, k) {
+    for (let i = 0; i < current.length; i++) {
+      current[i] += (target[i] - current[i]) * k;
+    }
+  }
+
   DWO.FaceFilters = class FaceFilters {
     constructor({ log = () => {} } = {}) {
       this.log = log;
@@ -93,10 +105,28 @@
         if (!this.entries.size) this.stopWorkers();
         return;
       }
+      const filter = DWO.FILTERS.find((f) => f.id === filterId) || null;
       const next = entry || {
-        id: this.nextId++, canvas, video, pose: null, target: null, lostAt: 0, askedAt: 0, busy: false, alpha: 0, parts: []
+        id: this.nextId++,
+        canvas,
+        video,
+        pose: null,
+        target: null,
+        points: null,
+        targetPoints: null,
+        matrix: null,
+        shapes: {},
+        lostAt: 0,
+        askedAt: 0,
+        busy: false,
+        alpha: 0,
+        parts: [],
+        fx: {}
       };
       next.filterId = filterId;
+      next.filter = filter;
+      next.parts = [];
+      next.fx = {};
       this.entries.set(canvas, next);
       if (!images.has(filterId)) images.set(filterId, loadFilter(filterId));
       images.get(filterId).then(
@@ -156,6 +186,9 @@
         return undefined;
       }
       entry.target = poseFrom(data.points, entry.video.videoWidth, entry.video.videoHeight);
+      entry.targetPoints = data.points;
+      entry.matrix = data.matrix || null;
+      entry.shapes = data.shapes || {};
       entry.lostAt = 0;
       return undefined;
     }
@@ -199,7 +232,7 @@
     }
 
     draw(entry, now, elapsed) {
-      const { canvas, video } = entry;
+      const { canvas, video, filter } = entry;
       const width = Math.round(canvas.clientWidth * devicePixelRatio);
       const height = Math.round(canvas.clientHeight * devicePixelRatio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -209,27 +242,84 @@
       const live = video.srcObject && entry.source === video.srcObject;
       const visible = live && entry.target && (!entry.lostAt || now - entry.lostAt < HOLD_MS);
       entry.alpha = Math.max(0, Math.min(1, entry.alpha + (visible ? elapsed : -elapsed) / 150));
-      if (!live) Object.assign(entry, { alpha: 0, target: null, pose: null });
+      if (!live) Object.assign(entry, { alpha: 0, target: null, pose: null, points: null, targetPoints: null, matrix: null });
       if (!entry.alpha || !entry.target) return;
 
-      if (!entry.pose || entry.alpha < 0.1) entry.pose = structuredClone(entry.target);
-      else {
+      if (!entry.pose || entry.alpha < 0.1) {
+        entry.pose = structuredClone(entry.target);
+        if (entry.targetPoints) entry.points = new Float32Array(entry.targetPoints);
+      } else {
         // Store bevægelser følges hurtigt, små rystelser dæmpes.
         const moved = Math.hypot(
           entry.target.anchors.nose.x - entry.pose.anchors.nose.x,
           entry.target.anchors.nose.y - entry.pose.anchors.nose.y
         );
         const settle = moved > entry.pose.size * 0.08 ? 25 : 60;
-        glide(entry.pose, entry.target, 1 - Math.exp(-elapsed / settle));
+        const k = 1 - Math.exp(-elapsed / settle);
+        glide(entry.pose, entry.target, k);
+        if (entry.targetPoints) {
+          if (!entry.points || entry.points.length !== entry.targetPoints.length) {
+            entry.points = new Float32Array(entry.targetPoints);
+          } else {
+            glidePoints(entry.points, entry.targetPoints, k);
+          }
+        }
       }
 
       // Samme beskæring som object-fit: cover på <video>.
-      const { pose } = entry;
-      const zoom = Math.max(width / video.videoWidth, height / video.videoHeight);
-      const left = (width - video.videoWidth * zoom) / 2;
-      const top = (height - video.videoHeight * zoom) / 2;
+      const { pose, points } = entry;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const zoom = Math.max(width / vw, height / vh);
+      const left = (width - vw * zoom) / 2;
+      const top = (height - vh * zoom) / 2;
       const unit = (pose.size * zoom) / 100;
+
+      const rawPt = (i) => {
+        if (!points || i * 3 + 2 >= points.length) return null;
+        return { x: points[i * 3], y: points[i * 3 + 1], z: points[i * 3 + 2] };
+      };
+      const pt = (i) => {
+        if (!points || i * 3 + 1 >= points.length) return null;
+        return { x: left + points[i * 3] * vw * zoom, y: top + points[i * 3 + 1] * vh * zoom };
+      };
+      const anchorPx = (name) => {
+        const a = pose.anchors[name];
+        return { x: left + a.x * zoom, y: top + a.y * zoom };
+      };
+      const helpers = {
+        canvas,
+        video,
+        width,
+        height,
+        u: unit,
+        pose,
+        points,
+        matrix: entry.matrix,
+        shapes: entry.shapes || {},
+        now,
+        elapsed,
+        fx: entry.fx,
+        pt,
+        rawPt,
+        anchorPx,
+        faceWidthNorm: pose.size / Math.max(1, vw),
+        log: this.log
+      };
+
       ctx.globalAlpha = entry.alpha;
+
+      // 1. WebGL-ansigtsforvrængning (erstatter videobilledet under evt. andre lag)
+      if (filter && filter.warp && points && DWO.WebGLEffects) {
+        DWO.WebGLEffects.drawWarp(ctx, filter.warp, helpers);
+      }
+
+      // 2. Ansigtsmaling / makeup på 478-punkts mesh
+      if (filter && filter.paint && points && DWO.WebGLEffects) {
+        DWO.WebGLEffects.drawPaint(ctx, filter.paint, helpers);
+      }
+
+      // 3. Statiske 2D SVG/PNG-dele
       for (const { part, image } of entry.parts) {
         if (part.opens && pose.open < MOUTH_OPEN) continue;
         const anchor = pose.anchors[part.anchor];
@@ -241,6 +331,16 @@
         ctx.scale(unit * pose.squeeze, unit * stretch);
         ctx.drawImage(image, x, y, w, h);
         ctx.restore();
+      }
+
+      // 4. Animerede 2D-effekter
+      if (filter && filter.effect && points && DWO.Effects2D) {
+        DWO.Effects2D.draw(ctx, filter.effect, helpers);
+      }
+
+      // 5. 3D Three.js-modeller (GLTF + procedurelle PBR-modeller)
+      if (filter && filter.model3d && DWO.ThreeFilters) {
+        DWO.ThreeFilters.draw(ctx, filter.model3d, helpers);
       }
     }
   };

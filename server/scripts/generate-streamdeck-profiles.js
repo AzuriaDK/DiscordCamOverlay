@@ -58,6 +58,16 @@ const DASHBOARDS = [
           filter('none'),
           key('panic')
         ]
+      },
+      {
+        keys: [
+          ...people(16),
+          ...['rainbow', 'laser', 'cry', 'hearts', 'fire', 'thug', 'warp-big-eyes', 'warp-alien'].map(filter),
+          ...['warp-gigachad', 'paint-joker', 'paint-cyber', '3d-glasses', '3d-cyber-visor'].map(filter),
+          filter('random'),
+          filter('none'),
+          key('panic')
+        ]
       }
     ]
   },

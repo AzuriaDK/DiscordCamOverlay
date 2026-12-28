@@ -397,7 +397,7 @@ function describe() {
     logging: { level: logging.level, retentionDays: logging.retentionDays },
     layouts: LAYOUTS,
     slotCount: SLOT_COUNT,
-    filters: FILTERS.map(({ id, name }) => ({ id, name })),
+    filters: FILTERS.map(({ id, name, group }) => ({ id, name, group })),
     participants: [...participants.values()].map((p) => ({
       id: p.id,
       name: p.name,
@@ -712,6 +712,18 @@ app.use(
     setHeaders: (res, file) => file.endsWith('.cjs') && res.type('text/javascript')
   })
 );
+const threeDir = path.join(__dirname, 'node_modules/three');
+app.get(/^\/vendor\/three\/examples\/jsm\/(.+\.js)$/, (req, res) => {
+  const file = path.resolve(threeDir, 'examples/jsm', req.params[0]);
+  if (!file.startsWith(path.join(threeDir, 'examples', 'jsm') + path.sep) || !fs.existsSync(file)) {
+    return res.sendStatus(404);
+  }
+  const src = fs
+    .readFileSync(file, 'utf8')
+    .replace(/from\s+['"]three['"]/g, "from '/vendor/three/build/three.module.js'");
+  res.type('text/javascript').send(src);
+});
+app.use('/vendor/three', express.static(threeDir));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const server = http.createServer(app);

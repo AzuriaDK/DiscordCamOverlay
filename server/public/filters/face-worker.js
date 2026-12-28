@@ -18,7 +18,9 @@ const { FaceLandmarker, FilesetResolver } = self.module.exports;
   landmarker = await FaceLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: '/vendor/face_landmarker.task', delegate: 'CPU' },
     runningMode: 'IMAGE',
-    numFaces: 1
+    numFaces: 1,
+    outputFaceBlendshapes: true,
+    outputFacialTransformationMatrixes: true
   });
   self.postMessage({ type: 'ready' });
 })().catch((err) => self.postMessage({ type: 'error', message: String((err && err.message) || err) }));
@@ -26,15 +28,32 @@ const { FaceLandmarker, FilesetResolver } = self.module.exports;
 self.onmessage = ({ data }) => {
   const { id, bitmap } = data;
   let points = null;
+  let matrix = null;
+  let shapes = null;
   try {
-    const face = landmarker.detect(bitmap).faceLandmarks[0];
+    const result = landmarker.detect(bitmap);
+    const face = result.faceLandmarks && result.faceLandmarks[0];
     if (face) {
       points = new Float32Array(face.length * 3);
       face.forEach((p, i) => points.set([p.x, p.y, p.z], i * 3));
+      const rawMatrix = result.facialTransformationMatrixes && result.facialTransformationMatrixes[0];
+      if (rawMatrix && rawMatrix.data && rawMatrix.data.length === 16) {
+        matrix = new Float32Array(rawMatrix.data);
+      }
+      const rawShapes = result.faceBlendshapes && result.faceBlendshapes[0] && result.faceBlendshapes[0].categories;
+      if (rawShapes) {
+        shapes = {};
+        for (const cat of rawShapes) {
+          if (cat.score > 0.01) shapes[cat.categoryName] = cat.score;
+        }
+      }
     }
   } catch (err) {
     self.postMessage({ type: 'error', message: String((err && err.message) || err) });
   }
   bitmap.close();
-  self.postMessage({ type: 'face', id, points }, points ? [points.buffer] : []);
+  const transfer = [];
+  if (points) transfer.push(points.buffer);
+  if (matrix) transfer.push(matrix.buffer);
+  self.postMessage({ type: 'face', id, points, matrix, shapes }, transfer);
 };

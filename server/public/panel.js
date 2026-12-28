@@ -28,6 +28,20 @@
 
   // --- Deltagere --------------------------------------------------------------
 
+  function populateFilters(select, filters) {
+    const groups = new Map();
+    for (const { id, name, group } of filters) {
+      const label = group || 'Filtre';
+      if (!groups.has(label)) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = label;
+        groups.set(label, optgroup);
+        select.append(optgroup);
+      }
+      groups.get(label).append(new Option(name, id));
+    }
+  }
+
   function createRow(p) {
     const row = $('participant-template').content.firstElementChild.cloneNode(true);
     const select = action(row, 'set-slot');
@@ -35,7 +49,7 @@
       select.add(new Option(`Slot ${slot}`, slot));
     }
     const filter = action(row, 'set-filter');
-    for (const { id, name } of state.filters) filter.add(new Option(name, id));
+    populateFilters(filter, state.filters);
     filter.addEventListener('change', () => {
       socket.send({ type: 'set-filter', id: p.id, filter: filter.value || null });
     });
@@ -117,7 +131,7 @@
     }
     $('filter-all').hidden = !state.participants.some((p) => p.kind === 'camera');
     if ($('filter-all-select').options.length === 3) {
-      for (const { id, name } of state.filters) $('filter-all-select').add(new Option(name, id));
+      populateFilters($('filter-all-select'), state.filters);
     }
     $('participants-empty').hidden = state.participants.length > 0;
     setText($('participant-count'), String(state.participants.length));

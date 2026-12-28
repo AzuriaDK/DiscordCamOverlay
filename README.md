@@ -62,7 +62,7 @@ På **Stream Deck +** trækker du også Auto ned på de fire drejeknapper.
 
 ## Ansigtsfiltre
 
-Vælg et filter på det enkelte deltagerkort i panelet, eller brug **Filter på alle** (også *Tilfældige* og *Fjern alle*). Filtre gemmes ikke mellem streams.
+Vælg et filter på det enkelte deltagerkort i panelet, eller brug **Filter på alle** (også *Tilfældige* og *Fjern alle*). Filtre gemmes ikke mellem streams. De er delt op i tegnede, animerede, forvrængning, ansigtsmaling og 3D.
 
 På Stream Deck: Tryk på et filter, og tryk så på en eller flere deltagere. Samme filter igen fjerner det. Langt tryk på filteret giver det til alle.
 
@@ -95,6 +95,8 @@ Slå loggen til eller fra under **Debug-log** i panelet, og vælg, hvor mange da
 
 Tjek af projektet: `cd server && npm run check`.
 
+Vil du bidrage med kode? Se [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Flyt Discord Web til en separat PC
 
 Eksemplet lader serveren og OBS blive på streaming-PC'en med IP `192.168.1.50`.
@@ -105,3 +107,10 @@ Eksemplet lader serveren og OBS blive på streaming-PC'en med IP `192.168.1.50`.
 4. **Firewall på streaming-PC'en:** Tillad Node.js på TCP-port 3030 og OBS på UDP, begge kun på private netværk.
 
 Serveren har ingen adgangskode og bruger ukrypteret HTTP til signalering. Alle på netværket kan åbne panelet, så brug kun et netværk, du stoler på.
+
+## Krediteringer
+
+- 3D-briller: ["Thug Life | Cool glasses | Stylise goggles"](https://sketchfab.com/3d-models/thug-life-cool-glasses-stylise-goggles-75945f055a8c47098fa8aa4b6a698b07) af [MR EXPERT](https://sketchfab.com/Rahul.Kumar5), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+- Klovnehat: ["Clown Hat"](https://sketchfab.com/3d-models/clown-hat-0f5ef2e6205c4b438c593a979a3ccdae) af [PatelDev](https://sketchfab.com/PatelDev), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)
+- Ansigtsmåling: [MediaPipe](https://github.com/google-ai-edge/mediapipe) af Google, Apache 2.0
+- 3D-visning: [three.js](https://github.com/mrdoob/three.js), MIT
